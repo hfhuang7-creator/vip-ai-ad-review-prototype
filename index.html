@@ -1,23 +1,23 @@
 <!--
-  项目名称：AI 助力识别高危商品广告宣传 - V1.0 Prototype
+  项目名称：AI 助力识别高危商品广告宣传 - V1.0 Prototype（PC 版）
   覆盖 PRD 模块：
     · 6.1 目标类目识别（入池统计 · 扫描任务页可见）
     · 6.2 关键词识别引擎（审核详情页高亮 + 规则类型 tooltip）
     · 6.3 语义识别引擎（审核详情页右侧语义分与命中句）
     · 6.4 风险分级与处置（队列 tab：高风险/中风险/已归档；头部保护 flag）
     · 6.5 人工审核工作台（列表 + 详情 + 四选一判定 + 批量操作）
-    · 6.6 商家通知与申诉（移动端商家侧：消息中心 → 详情 → 申诉 → 结果）
+    · 6.6 商家通知与申诉（部分覆盖：仅审核详情触发通知/整改，商家侧 UI 不含）
     · 6.7 管控词库后台（词条 CRUD + 灰度状态 + 变体映射）
     · 6.8 存量扫描任务（创建向导 + 进度 + 结果）
     · 6.9 数据看板（核心指标 + 风险分布 + 时效）
   主要演示路径：
-    · 商家侧：M1 消息中心 → M2 违规详情 → M3 申诉 → M4 申诉结果
-    · 合规侧：D1 看板 → D2 审核列表 → D3 审核详情（判定）→ D4 词库 → D5 扫描
+    D1 看板 → D2 审核列表 → D3 审核详情（判定）→ D4 词库 → D5 扫描任务
   已知未实现项（TODO）：
+    · TODO: 商家侧申诉 UI（本版本专注合规后台 PC 端，商家端 UI 独立产出）
     · TODO: 图片 OCR 违规识别（PRD 本期 Out of Scope）
     · TODO: 词库批量 CSV 导入弹窗
     · TODO: 看板数据按类目/时间维度联动筛选
-    · TODO: 审核详情页的"历史判定"tab
+    · TODO: 审核详情页的"历史判定"tab 详细视图
     · TODO: 权限 RBAC 的登录态切换
 -->
 <!DOCTYPE html>
@@ -25,7 +25,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>AI 高危商品广告识别 · Prototype V1.0</title>
+<title>AI 高危商品广告识别 · 合规后台 Prototype V1.0</title>
 <script src="https://cdn.tailwindcss.com"></script>
 <style>
   :root{
@@ -64,21 +64,12 @@
   .tag-none{background:#E4F7EC;color:#2AA55F}
   .tag-primary{background:var(--vip-pink-light);color:var(--vip-pink)}
   .tag-gray{background:#F5F5F5;color:#888}
-  /* ===== mobile shell ===== */
-  .phone{width:375px;background:#fff;border-radius:32px;box-shadow:0 8px 40px rgba(0,0,0,.12);overflow:hidden;position:relative;border:8px solid #111}
-  .phone-status{height:32px;background:#fff;display:flex;align-items:center;justify-content:space-between;padding:0 22px;font-size:12px;font-weight:600;color:#111}
-  .mobile-page{display:none;height:667px;overflow-y:auto;background:var(--page-bg)}
-  .mobile-page.active{display:block}
-  .tabbar{position:sticky;bottom:0;background:#fff;border-top:1px solid #F0F0F0;display:flex;padding:6px 0 14px}
-  .tabbar-item{flex:1;text-align:center;font-size:10px;color:#999;cursor:pointer}
-  .tabbar-item.active{color:var(--vip-pink)}
-  .tabbar-item svg{margin:0 auto 2px}
   .hit-highlight{background:#FFE4E4;color:var(--vip-deep);padding:1px 2px;border-radius:2px;font-weight:500;position:relative;cursor:help}
   .semantic-highlight{background:#FFF4E4;color:#D97706;padding:1px 2px;border-radius:2px}
   /* ===== desktop shell ===== */
-  .desktop{width:1280px;background:#fff;border-radius:10px;box-shadow:0 4px 20px rgba(0,0,0,.08);overflow:hidden;border:1px solid #EEE}
+  .desktop{width:1280px;max-width:100%;background:#fff;border-radius:10px;box-shadow:0 4px 20px rgba(0,0,0,.08);overflow:hidden;border:1px solid #EEE}
   .desktop-topbar{height:56px;background:#fff;border-bottom:1px solid #F0F0F0;display:flex;align-items:center;padding:0 24px;justify-content:space-between}
-  .desktop-layout{display:flex;min-height:700px}
+  .desktop-layout{display:flex;min-height:720px}
   .desktop-side{width:200px;background:#FAFAFB;border-right:1px solid #F0F0F0;padding:16px 8px}
   .side-item{padding:10px 14px;border-radius:8px;font-size:13px;color:#555;cursor:pointer;display:flex;align-items:center;gap:8px;margin-bottom:4px}
   .side-item:hover{background:#F0F0F0}
@@ -102,10 +93,8 @@
   /* ===== sections ===== */
   .section-title{font-size:15px;font-weight:600;color:#333;margin:0 0 12px}
   .muted{color:var(--text-2)}
-  /* ===== progress ===== */
   .pbar{width:100%;height:6px;background:#F0F0F0;border-radius:3px;overflow:hidden}
   .pbar>span{display:block;height:100%;background:linear-gradient(90deg,#FF99BB,var(--vip-pink))}
-  /* ===== utility ===== */
   .scroll-y{overflow-y:auto}
   ::-webkit-scrollbar{width:6px;height:6px}
   ::-webkit-scrollbar-thumb{background:#E5E5E5;border-radius:3px}
@@ -117,966 +106,674 @@
   .nav-btn.active{background:var(--vip-pink);color:#fff;border-color:var(--vip-pink)}
   .nav-group{display:flex;gap:6px;align-items:center}
   .nav-label{font-size:12px;color:#999;margin-right:4px}
-  /* spinner */
   .spinner{width:36px;height:36px;border:3px solid #FFE4EC;border-top-color:var(--vip-pink);border-radius:50%;animation:spin .8s linear infinite;margin:0 auto}
   @keyframes spin{to{transform:rotate(360deg)}}
-  /* 文案对比表 */
   .diff-box{border:1px solid #F0F0F0;border-radius:8px;padding:12px;font-size:13px;line-height:1.7;background:#fff}
   .diff-del{background:#FFE4E4;color:#999;text-decoration:line-through}
   .diff-add{background:#E4F7EC;color:#2AA55F}
-  /* dashboard chart stubs */
   .bar{display:flex;align-items:flex-end;gap:6px;height:120px}
   .bar>div{flex:1;background:linear-gradient(180deg,#FF99BB,var(--vip-pink));border-radius:4px 4px 0 0;position:relative}
   .bar>div::after{content:attr(data-v);position:absolute;top:-18px;left:0;right:0;text-align:center;font-size:10px;color:#888}
-  /* workspace frame */
-  .root-frame{max-width:1760px;margin:0 auto;padding:16px;display:flex;gap:20px;flex-wrap:wrap;justify-content:center;align-items:flex-start}
-  .side-label{font-size:12px;color:#999;margin-bottom:8px;text-align:center}
-  .mobile-tips{font-size:11px;color:#999;text-align:center;margin-top:10px}
+  .root-frame{max-width:1360px;margin:0 auto;padding:20px 16px}
 </style>
 </head>
 <body>
 
 <!-- 顶部信息条 -->
 <div class="info-bar">
-  <span style="font-weight:600;color:#333">📄 AI 助力识别高危商品广告宣传</span>
+  <span style="font-weight:600;color:#333">📄 AI 助力识别高危商品广告宣传 · 合规运营后台</span>
   <span class="tag tag-primary">Prototype V1.0</span>
-  <span class="muted">左侧移动端=商家消息/申诉，右侧 PC 端=合规运营后台。点击顶部"演示导航"切换任意页面；完整路径：消息中心→违规详情→申诉 / 看板→审核→判定</span>
+  <span class="muted">点击顶部"演示导航"切换任意页面；主流程：看板 → 审核列表 → 审核详情（判定）→ 词库 / 扫描任务</span>
 </div>
 
 <!-- 演示导航栏 -->
 <div class="demo-nav">
-  <div class="nav-group">
-    <span class="nav-label">📱 商家端</span>
-    <button class="nav-btn active" data-m="m1" onclick="gotoMobile('m1',this)">M1 消息中心</button>
-    <button class="nav-btn" data-m="m2" onclick="gotoMobile('m2',this)">M2 违规详情</button>
-    <button class="nav-btn" data-m="m3" onclick="gotoMobile('m3',this)">M3 申诉</button>
-    <button class="nav-btn" data-m="m4" onclick="gotoMobile('m4',this)">M4 申诉结果</button>
-  </div>
-  <span style="color:#DDD">|</span>
-  <div class="nav-group">
-    <span class="nav-label">💻 合规后台</span>
-    <button class="nav-btn active" data-d="d1" onclick="gotoDesk('d1',this)">D1 看板</button>
-    <button class="nav-btn" data-d="d2" onclick="gotoDesk('d2',this)">D2 审核列表</button>
-    <button class="nav-btn" data-d="d3" onclick="gotoDesk('d3',this)">D3 审核详情</button>
-    <button class="nav-btn" data-d="d4" onclick="gotoDesk('d4',this)">D4 词库</button>
-    <button class="nav-btn" data-d="d5" onclick="gotoDesk('d5',this)">D5 扫描任务</button>
-  </div>
+  <span class="nav-label">💻 合规后台</span>
+  <button class="nav-btn active" data-d="d1" onclick="gotoDesk('d1',this)">D1 数据看板</button>
+  <button class="nav-btn" data-d="d2" onclick="gotoDesk('d2',this)">D2 审核列表</button>
+  <button class="nav-btn" data-d="d3" onclick="gotoDesk('d3',this)">D3 审核详情</button>
+  <button class="nav-btn" data-d="d4" onclick="gotoDesk('d4',this)">D4 管控词库</button>
+  <button class="nav-btn" data-d="d5" onclick="gotoDesk('d5',this)">D5 存量扫描</button>
 </div>
 
 <div class="root-frame">
-
-  <!-- ======================= 移动端 · 商家 App ======================= -->
-  <div>
-    <div class="side-label">📱 商家端 · 375×667</div>
-    <div class="phone">
-      <div class="phone-status">
-        <span>9:41</span>
-        <span>唯品会商家</span>
-        <span>🔋 100%</span>
+  <div class="desktop">
+    <!-- 顶部 -->
+    <div class="desktop-topbar">
+      <div style="display:flex;align-items:center;gap:14px">
+        <div style="font-weight:700;color:var(--vip-pink);font-size:18px">VIP · 合规治理中心</div>
+        <span class="tag tag-primary">AI 广告识别</span>
       </div>
-
-      <!-- ========== M1 · 商家消息中心 ========== -->
-      <div class="mobile-page active" id="m1">
-        <div style="background:linear-gradient(135deg,#FF6699,#FF99BB);padding:16px 16px 20px;color:#fff">
-          <div style="display:flex;justify-content:space-between;align-items:center">
-            <div>
-              <div style="font-size:20px;font-weight:600">消息中心</div>
-              <div style="font-size:12px;opacity:.85;margin-top:4px">店铺：优选花草茶旗舰店</div>
-            </div>
-            <div style="font-size:24px">🔔</div>
-          </div>
-          <div style="display:flex;gap:8px;margin-top:14px">
-            <span class="tag" style="background:rgba(255,255,255,.25);color:#fff">⚠️ 违规通知 3</span>
-            <span class="tag" style="background:rgba(255,255,255,.25);color:#fff">📢 平台公告 2</span>
-          </div>
-        </div>
-
-        <div style="padding:14px 14px 20px">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
-            <div style="font-size:14px;font-weight:600">最新消息</div>
-            <div style="font-size:12px;color:#999">全部已读</div>
-          </div>
-
-          <!-- 高风险通知 -->
-          <div class="card" style="padding:14px;margin-bottom:10px;border-left:3px solid #E60044;cursor:pointer" onclick="gotoMobile('m2',document.querySelector('[data-m=m2]'))">
-            <div style="display:flex;justify-content:space-between;align-items:start">
-              <div style="flex:1">
-                <div style="display:flex;align-items:center;gap:6px;margin-bottom:4px">
-                  <span class="tag tag-high">高风险违规</span>
-                  <span class="tag tag-gray">已自动下架</span>
-                </div>
-                <div style="font-weight:500;font-size:14px;margin-bottom:4px">您的商品被识别为违规宣传</div>
-                <div style="font-size:12px;color:#666;line-height:1.5">商品「古法九蒸九晒黑芝麻丸」因"暗示医疗功效"被自动下架，请查看详情并整改。</div>
-                <div style="font-size:11px;color:#999;margin-top:8px">2026-04-22 14:23 · 点击查看详情 →</div>
-              </div>
-              <div style="width:8px;height:8px;background:#E60044;border-radius:50%;margin-top:6px"></div>
-            </div>
-          </div>
-
-          <!-- 中风险通知 -->
-          <div class="card" style="padding:14px;margin-bottom:10px;border-left:3px solid #F28000;cursor:pointer" onclick="showToast('该消息演示暂略，请点击上方高风险消息查看完整流程')">
-            <div style="display:flex;align-items:center;gap:6px;margin-bottom:4px">
-              <span class="tag tag-mid">中风险待整改</span>
-            </div>
-            <div style="font-weight:500;font-size:14px;margin-bottom:4px">「花草养生茶礼盒」需整改</div>
-            <div style="font-size:12px;color:#666;line-height:1.5">文案"喝出 A4 腰"存在擦边宣传嫌疑，请在 24 小时内修改。</div>
-            <div style="font-size:11px;color:#999;margin-top:8px">2026-04-22 09:15</div>
-          </div>
-
-          <!-- 申诉反馈 -->
-          <div class="card" style="padding:14px;margin-bottom:10px;cursor:pointer" onclick="showToast('申诉反馈消息演示暂略')">
-            <div style="display:flex;align-items:center;gap:6px;margin-bottom:4px">
-              <span class="tag tag-primary">申诉通过</span>
-            </div>
-            <div style="font-weight:500;font-size:14px;margin-bottom:4px">「足贴暖宫艾草包」申诉已通过</div>
-            <div style="font-size:12px;color:#666;line-height:1.5">您的申诉已审核通过，商品已恢复上架。</div>
-            <div style="font-size:11px;color:#999;margin-top:8px">2026-04-20 16:40</div>
-          </div>
-
-          <!-- 平台公告 -->
-          <div class="card" style="padding:14px;margin-bottom:10px">
-            <div style="display:flex;align-items:center;gap:6px;margin-bottom:4px">
-              <span class="tag tag-gray">平台公告</span>
-            </div>
-            <div style="font-weight:500;font-size:14px;margin-bottom:4px">《保健功效词汇使用指引》更新</div>
-            <div style="font-size:12px;color:#666;line-height:1.5">新版管控词库已于本周发布，涉及 25 个新增词条。</div>
-            <div style="font-size:11px;color:#999;margin-top:8px">2026-04-19 10:00</div>
-          </div>
-        </div>
-
-        <!-- 底部 Tab -->
-        <div class="tabbar">
-          <div class="tabbar-item"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12L12 3l9 9M5 10v10h14V10"/></svg>首页</div>
-          <div class="tabbar-item"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="6" width="18" height="12" rx="2"/></svg>商品</div>
-          <div class="tabbar-item active"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>消息</div>
-          <div class="tabbar-item"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>我的</div>
-        </div>
+      <div style="display:flex;align-items:center;gap:20px;font-size:13px">
+        <span style="color:#888">模型版本 <span class="tag tag-gray">v1.2.0</span> · 词库 <span class="tag tag-gray">v20260422.1</span></span>
+        <span style="color:#333">👤 王芷晴 · 合规运营</span>
       </div>
-
-      <!-- ========== M2 · 违规详情 ========== -->
-      <div class="mobile-page" id="m2">
-        <div style="background:#fff;padding:12px 16px;display:flex;align-items:center;border-bottom:1px solid #F0F0F0">
-          <div style="cursor:pointer;font-size:18px" onclick="gotoMobile('m1',document.querySelector('[data-m=m1]'))">‹</div>
-          <div style="flex:1;text-align:center;font-size:15px;font-weight:600">违规详情</div>
-          <div style="font-size:18px">⋯</div>
-        </div>
-
-        <!-- 处置结果条 -->
-        <div style="background:#FFE4E4;padding:14px 16px">
-          <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px">
-            <span style="font-size:20px">🚫</span>
-            <span style="font-weight:600;color:var(--vip-deep)">已自动下架</span>
-            <span class="tag tag-high">高风险</span>
-          </div>
-          <div style="font-size:12px;color:#666">处置时间：2026-04-22 14:23 · 申诉有效期至 2026-04-29</div>
-        </div>
-
-        <!-- 商品卡片 -->
-        <div style="padding:14px 14px 0">
-          <div class="card" style="padding:14px;display:flex;gap:12px">
-            <div style="width:70px;height:70px;background:var(--vip-pink-light);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:30px">🌿</div>
-            <div style="flex:1;min-width:0">
-              <div style="font-size:13px;font-weight:500;line-height:1.4;margin-bottom:4px">古法九蒸九晒黑芝麻丸 · 养生礼盒装 500g</div>
-              <div style="font-size:11px;color:#999;margin-bottom:6px">商品 ID：SPU-20260312-882</div>
-              <div style="display:flex;align-items:baseline;gap:6px">
-                <span style="color:var(--vip-deep);font-weight:600;font-size:16px">¥128.00</span>
-                <span style="color:#999;font-size:11px;text-decoration:line-through">¥198.00</span>
-                <span class="tag tag-primary">会员价</span>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- AI 命中内容 -->
-        <div style="padding:16px 14px 0">
-          <div class="section-title">🤖 AI 识别命中</div>
-          <div class="card" style="padding:14px">
-            <div style="font-size:12px;color:#999;margin-bottom:6px">命中字段：商品详情</div>
-            <div style="font-size:13px;line-height:1.8;background:#FAFAFB;padding:10px;border-radius:6px;color:#555">
-              "每天一丸<span class="hit-highlight">三不在高</span>，轻松<span class="hit-highlight">减 i 肥</span>，<span class="semantic-highlight">告别小肚腩</span>，<span class="semantic-highlight">喝出 A4 腰</span>，老人孩子都适合。"
-            </div>
-            <div style="margin-top:12px;display:flex;flex-direction:column;gap:8px">
-              <div style="display:flex;justify-content:space-between;font-size:12px">
-                <span>🔴 命中词 1：<b>三不在高</b></span>
-                <span class="tag tag-high">谐音·医疗词</span>
-              </div>
-              <div style="font-size:11px;color:#999;margin-left:0;padding-left:0">原词映射：三高（高血压/血脂/血糖）</div>
-              <div style="height:1px;background:#F5F5F5"></div>
-              <div style="display:flex;justify-content:space-between;font-size:12px">
-                <span>🔴 命中词 2：<b>减 i 肥</b></span>
-                <span class="tag tag-high">插英·保健词</span>
-              </div>
-              <div style="font-size:11px;color:#999">原词映射：减肥</div>
-              <div style="height:1px;background:#F5F5F5"></div>
-              <div style="display:flex;justify-content:space-between;font-size:12px">
-                <span>🟠 语义命中：<b>喝出 A4 腰</b></span>
-                <span class="tag tag-mid">暗示保健功效</span>
-              </div>
-              <div style="font-size:11px;color:#999">语义风险分：0.96 · 模型 v1.2.0</div>
-            </div>
-          </div>
-        </div>
-
-        <!-- 整改建议 -->
-        <div style="padding:16px 14px 0">
-          <div class="section-title">💡 整改建议</div>
-          <div class="card" style="padding:14px;font-size:13px;line-height:1.7;color:#555">
-            <div>根据《广告法》《食品安全法》，非保健食品不得宣称保健或医疗功效。建议：</div>
-            <ol style="padding-left:18px;margin:8px 0 0;color:#555">
-              <li>移除或改写与 <b>三高、减肥、塑形、排毒</b> 相关表述；</li>
-              <li>改用中性描述，如 "传统工艺、香浓口感、日常滋补零食"；</li>
-              <li>避免使用隔字、插英、谐音等变形词。</li>
-            </ol>
-          </div>
-        </div>
-
-        <!-- 底部 CTA -->
-        <div style="padding:20px 14px 30px;display:flex;gap:10px">
-          <button class="btn-ghost" style="flex:1" onclick="showToast('已保存为备忘')">保存备忘</button>
-          <button class="btn-primary" style="flex:1" onclick="gotoMobile('m3',document.querySelector('[data-m=m3]'))">发起申诉 →</button>
-        </div>
-      </div>
-
-      <!-- ========== M3 · 申诉表单 ========== -->
-      <div class="mobile-page" id="m3">
-        <div style="background:#fff;padding:12px 16px;display:flex;align-items:center;border-bottom:1px solid #F0F0F0">
-          <div style="cursor:pointer;font-size:18px" onclick="gotoMobile('m2',document.querySelector('[data-m=m2]'))">‹</div>
-          <div style="flex:1;text-align:center;font-size:15px;font-weight:600">发起申诉</div>
-          <div style="width:18px"></div>
-        </div>
-
-        <div style="padding:14px">
-          <div style="background:var(--vip-pink-light);padding:10px 12px;border-radius:8px;font-size:12px;color:#555;line-height:1.6;margin-bottom:14px">
-            📌 申诉窗口：自下架起 7 日内可发起 1 次。平台将在 24 小时内给出处理结果。
-          </div>
-
-          <div style="font-size:13px;font-weight:600;margin-bottom:8px">① 文案对比</div>
-          <div style="font-size:12px;color:#999;margin-bottom:6px">原文案（命中违规）：</div>
-          <div class="diff-box" style="margin-bottom:10px">
-            每天一丸<span class="diff-del">三不在高</span>，轻松<span class="diff-del">减 i 肥</span>，<span class="diff-del">告别小肚腩，喝出 A4 腰</span>，老人孩子都适合。
-          </div>
-          <div style="font-size:12px;color:#999;margin-bottom:6px">修改后文案（请填写）：</div>
-          <textarea id="newText" class="input" rows="5" placeholder="请输入修改后的商品详情文案...">每天一丸，传统九蒸九晒古法工艺，香浓醇厚，是日常滋补的小零嘴，老人孩子都适合作为加餐选择。</textarea>
-
-          <div style="font-size:13px;font-weight:600;margin:16px 0 8px">② 申诉说明</div>
-          <textarea id="appealReason" class="input" rows="4" placeholder="请说明申诉理由（≤ 500 字）">我们已按平台建议移除了"三不在高""减 i 肥""A4 腰"等功效暗示词，改为产品工艺与场景化描述，未再出现保健/医疗功效宣传，恳请复核。</textarea>
-          <div style="text-align:right;font-size:11px;color:#999;margin-top:4px"><span id="reasonCount">72</span> / 500</div>
-
-          <div style="font-size:13px;font-weight:600;margin:16px 0 8px">③ 补充资料（选填）</div>
-          <div style="display:flex;gap:8px">
-            <div style="width:72px;height:72px;background:#FAFAFB;border:1px dashed #DDD;border-radius:8px;display:flex;align-items:center;justify-content:center;color:#BBB;font-size:24px;cursor:pointer" onclick="showToast('上传功能演示：最多 5 张')">+</div>
-            <div style="font-size:11px;color:#999;align-self:center;line-height:1.5">可上传资质证明、第三方检测报告等最多 5 张</div>
-          </div>
-
-          <div style="margin:20px 0 8px;background:#FFF4E4;padding:10px 12px;border-radius:8px;font-size:12px;color:#8B6A00;line-height:1.6">
-            ⚠️ 若申诉内容仍含管控词变形（如隔字、插英、谐音），系统将直接驳回。请仔细检查修改后文案。
-          </div>
-
-          <button class="btn-primary" style="width:100%;margin-top:10px" onclick="submitAppeal()">提交申诉</button>
-          <div style="text-align:center;margin-top:10px"><a style="font-size:12px;color:#999" onclick="gotoMobile('m2',document.querySelector('[data-m=m2]'))">取消</a></div>
-        </div>
-      </div>
-
-      <!-- ========== M4 · 申诉结果 ========== -->
-      <div class="mobile-page" id="m4">
-        <div style="background:#fff;padding:12px 16px;display:flex;align-items:center;border-bottom:1px solid #F0F0F0">
-          <div style="cursor:pointer;font-size:18px" onclick="gotoMobile('m1',document.querySelector('[data-m=m1]'))">‹</div>
-          <div style="flex:1;text-align:center;font-size:15px;font-weight:600">申诉详情</div>
-          <div style="width:18px"></div>
-        </div>
-
-        <!-- loading 态 -->
-        <div id="m4Loading" style="padding:60px 20px;text-align:center">
-          <div class="spinner"></div>
-          <div style="margin-top:16px;color:#666;font-size:13px">平台复核中，请稍候…</div>
-          <div style="margin-top:4px;color:#BBB;font-size:11px">预计 24 小时内给出结果</div>
-        </div>
-
-        <!-- 成功态 -->
-        <div id="m4Result" style="display:none;padding:20px 14px">
-          <div style="text-align:center;padding:20px 0">
-            <div style="width:60px;height:60px;background:#E4F7EC;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:30px">✓</div>
-            <div style="font-size:18px;font-weight:600;margin-top:12px;color:#2AA55F">申诉已受理</div>
-            <div style="font-size:12px;color:#999;margin-top:6px">申诉编号：a_20260422_0012</div>
-          </div>
-
-          <div class="card" style="padding:14px">
-            <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:10px"><span style="color:#999">受理时间</span><span>2026-04-22 14:28</span></div>
-            <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:10px"><span style="color:#999">处理时限</span><span>24 小时内</span></div>
-            <div style="display:flex;justify-content:space-between;font-size:13px"><span style="color:#999">当前状态</span><span class="tag tag-primary">待复核</span></div>
-          </div>
-
-          <div style="margin-top:16px" class="card">
-            <div style="padding:14px;border-bottom:1px solid #F5F5F5">
-              <div style="font-size:13px;font-weight:600">处理进度</div>
-            </div>
-            <div style="padding:14px">
-              <div style="display:flex;gap:10px;margin-bottom:14px">
-                <div style="width:20px;height:20px;background:#2AA55F;color:#fff;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;flex-shrink:0">✓</div>
-                <div><div style="font-size:13px">申诉提交成功</div><div style="font-size:11px;color:#999;margin-top:2px">2026-04-22 14:28</div></div>
-              </div>
-              <div style="display:flex;gap:10px;margin-bottom:14px">
-                <div style="width:20px;height:20px;background:var(--vip-pink);color:#fff;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;flex-shrink:0">2</div>
-                <div><div style="font-size:13px;color:#333">平台复核中</div><div style="font-size:11px;color:#999;margin-top:2px">预计 24h 内</div></div>
-              </div>
-              <div style="display:flex;gap:10px">
-                <div style="width:20px;height:20px;background:#EEE;color:#999;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;flex-shrink:0">3</div>
-                <div><div style="font-size:13px;color:#999">处理结果</div><div style="font-size:11px;color:#999;margin-top:2px">通过后商品将自动恢复上架</div></div>
-              </div>
-            </div>
-          </div>
-
-          <button class="btn-ghost" style="width:100%;margin-top:20px" onclick="gotoMobile('m1',document.querySelector('[data-m=m1]'))">返回消息中心</button>
-        </div>
-      </div>
-
     </div>
-    <div class="mobile-tips">💡 商家侧：消息中心 → 违规详情 → 申诉提交 → 申诉结果</div>
-  </div>
 
-  <!-- ======================= 桌面端 · 合规运营后台 ======================= -->
-  <div style="flex:1;min-width:1280px">
-    <div class="side-label">💻 合规运营后台 · 1280 × auto</div>
-    <div class="desktop">
-      <!-- 顶部 -->
-      <div class="desktop-topbar">
-        <div style="display:flex;align-items:center;gap:14px">
-          <div style="font-weight:700;color:var(--vip-pink);font-size:18px">VIP · 合规治理中心</div>
-          <span class="tag tag-primary">AI 广告识别</span>
+    <div class="desktop-layout">
+      <!-- 侧边栏 -->
+      <div class="desktop-side">
+        <div class="side-item active" data-d="d1" onclick="gotoDesk('d1',document.querySelector('[data-d=d1]'))">
+          <span>📊</span> 数据看板
         </div>
-        <div style="display:flex;align-items:center;gap:20px;font-size:13px">
-          <span style="color:#888">模型版本 <span class="tag tag-gray">v1.2.0</span> · 词库 <span class="tag tag-gray">v20260422.1</span></span>
-          <span style="color:#333">👤 王芷晴 · 合规运营</span>
+        <div class="side-item" data-d="d2" onclick="gotoDesk('d2',document.querySelector('[data-d=d2]'))">
+          <span>🔍</span> 审核工作台
+        </div>
+        <div class="side-item" style="padding-left:38px;color:#999" onclick="gotoDesk('d2',document.querySelector('[data-d=d2]'))">· 待处理列表</div>
+        <div class="side-item" style="padding-left:38px;color:#999" onclick="gotoDesk('d3',document.querySelector('[data-d=d3]'))">· 审核详情</div>
+        <div class="side-item" data-d="d4" onclick="gotoDesk('d4',document.querySelector('[data-d=d4]'))">
+          <span>📚</span> 管控词库
+        </div>
+        <div class="side-item" data-d="d5" onclick="gotoDesk('d5',document.querySelector('[data-d=d5]'))">
+          <span>🗂️</span> 存量扫描
+        </div>
+        <div class="side-item" onclick="showToast('识别池管理（PRD 6.1）：演示中暂放在看板页的入池统计卡片')">
+          <span>📥</span> 识别池管理
+        </div>
+        <div class="side-item" onclick="showToast('权限与 RBAC 暂未实现')">
+          <span>⚙️</span> 系统设置
         </div>
       </div>
 
-      <div class="desktop-layout">
-        <!-- 侧边栏 -->
-        <div class="desktop-side">
-          <div class="side-item active" data-d="d1" onclick="gotoDesk('d1',document.querySelector('[data-d=d1]'))">
-            <span>📊</span> 数据看板
-          </div>
-          <div class="side-item" data-d="d2" onclick="gotoDesk('d2',document.querySelector('[data-d=d2]'))">
-            <span>🔍</span> 审核工作台
-          </div>
-          <div class="side-item" style="padding-left:38px;color:#999" onclick="gotoDesk('d2',document.querySelector('[data-d=d2]'))">· 待处理列表</div>
-          <div class="side-item" style="padding-left:38px;color:#999" onclick="gotoDesk('d3',document.querySelector('[data-d=d3]'))">· 审核详情</div>
-          <div class="side-item" data-d="d4" onclick="gotoDesk('d4',document.querySelector('[data-d=d4]'))">
-            <span>📚</span> 管控词库
-          </div>
-          <div class="side-item" data-d="d5" onclick="gotoDesk('d5',document.querySelector('[data-d=d5]'))">
-            <span>🗂️</span> 存量扫描
-          </div>
-          <div class="side-item" onclick="showToast('识别池管理（PRD 6.1）：演示中暂放在看板页的入池统计卡片')">
-            <span>📥</span> 识别池管理
-          </div>
-          <div class="side-item" onclick="showToast('权限与 RBAC 暂未实现')">
-            <span>⚙️</span> 系统设置
-          </div>
-        </div>
+      <!-- 主内容 -->
+      <div class="desktop-main">
 
-        <!-- 主内容 -->
-        <div class="desktop-main">
+        <!-- ========== D1 · 数据看板 ========== -->
+        <div class="desktop-page active" id="d1">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
+            <div>
+              <div style="font-size:20px;font-weight:600">数据看板</div>
+              <div style="font-size:12px;color:#999;margin-top:4px">实时刷新 · 最近更新 2026-04-22 14:28</div>
+            </div>
+            <div style="display:flex;gap:8px">
+              <select class="input" style="width:140px;padding:6px 12px">
+                <option>全部类目</option><option>足贴/浴足剂</option><option>花草养生茶</option>
+              </select>
+              <select class="input" style="width:140px;padding:6px 12px">
+                <option>今日</option><option>近 7 日</option><option>近 30 日</option>
+              </select>
+              <button class="btn-ghost" onclick="showToast('导出任务已提交，3 分钟内生成下载链接')">导出</button>
+            </div>
+          </div>
 
-          <!-- ========== D1 · 数据看板 ========== -->
-          <div class="desktop-page active" id="d1">
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
-              <div>
-                <div style="font-size:20px;font-weight:600">数据看板</div>
-                <div style="font-size:12px;color:#999;margin-top:4px">实时刷新 · 最近更新 2026-04-22 14:28</div>
+          <!-- KPI -->
+          <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:16px">
+            <div class="kpi-card">
+              <div style="font-size:12px;color:#999">今日识别量</div>
+              <div style="font-size:28px;font-weight:700;color:#333;margin:6px 0">12,485</div>
+              <div style="font-size:11px;color:#2AA55F">↑ 4.2% 较昨日</div>
+            </div>
+            <div class="kpi-card">
+              <div style="font-size:12px;color:#999">命中 SPU</div>
+              <div style="font-size:28px;font-weight:700;color:var(--vip-pink);margin:6px 0">386</div>
+              <div style="font-size:11px;color:#999">命中率 3.09%</div>
+            </div>
+            <div class="kpi-card">
+              <div style="font-size:12px;color:#999">自动下架</div>
+              <div style="font-size:28px;font-weight:700;color:var(--vip-deep);margin:6px 0">142</div>
+              <div style="font-size:11px;color:#999">自动处置率 63.1%</div>
+            </div>
+            <div class="kpi-card">
+              <div style="font-size:12px;color:#999">待人工审核</div>
+              <div style="font-size:28px;font-weight:700;color:#F28000;margin:6px 0">218</div>
+              <div style="font-size:11px;color:#E60044">超时风险 12 条 ⚠️</div>
+            </div>
+          </div>
+
+          <!-- 图表区 -->
+          <div style="display:grid;grid-template-columns:2fr 1fr;gap:16px;margin-bottom:16px">
+            <div class="kpi-card">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
+                <div style="font-size:14px;font-weight:600">近 7 日识别与命中趋势</div>
+                <div style="font-size:12px;color:#999">
+                  <span style="display:inline-block;width:10px;height:10px;background:#FF99BB;border-radius:2px;margin-right:4px"></span>识别量
+                  <span style="display:inline-block;width:10px;height:10px;background:var(--vip-pink);border-radius:2px;margin:0 4px 0 12px"></span>命中
+                </div>
               </div>
-              <div style="display:flex;gap:8px">
-                <select class="input" style="width:140px;padding:6px 12px">
-                  <option>全部类目</option><option>足贴/浴足剂</option><option>花草养生茶</option>
-                </select>
-                <select class="input" style="width:140px;padding:6px 12px">
-                  <option>今日</option><option>近 7 日</option><option>近 30 日</option>
-                </select>
-                <button class="btn-ghost" onclick="showToast('导出任务已提交，3 分钟内生成下载链接')">导出</button>
+              <div class="bar">
+                <div style="height:60%" data-v="8.2k"></div>
+                <div style="height:70%" data-v="9.4k"></div>
+                <div style="height:55%" data-v="7.3k"></div>
+                <div style="height:85%" data-v="11.2k"></div>
+                <div style="height:75%" data-v="10.0k"></div>
+                <div style="height:90%" data-v="12.1k"></div>
+                <div style="height:95%" data-v="12.5k"></div>
+              </div>
+              <div style="display:flex;justify-content:space-between;margin-top:10px;font-size:11px;color:#999">
+                <span>4-16</span><span>4-17</span><span>4-18</span><span>4-19</span><span>4-20</span><span>4-21</span><span>4-22</span>
               </div>
             </div>
-
-            <!-- KPI -->
-            <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:16px">
-              <div class="kpi-card">
-                <div style="font-size:12px;color:#999">今日识别量</div>
-                <div style="font-size:28px;font-weight:700;color:#333;margin:6px 0">12,485</div>
-                <div style="font-size:11px;color:#2AA55F">↑ 4.2% 较昨日</div>
-              </div>
-              <div class="kpi-card">
-                <div style="font-size:12px;color:#999">命中 SPU</div>
-                <div style="font-size:28px;font-weight:700;color:var(--vip-pink);margin:6px 0">386</div>
-                <div style="font-size:11px;color:#999">命中率 3.09%</div>
-              </div>
-              <div class="kpi-card">
-                <div style="font-size:12px;color:#999">自动下架</div>
-                <div style="font-size:28px;font-weight:700;color:var(--vip-deep);margin:6px 0">142</div>
-                <div style="font-size:11px;color:#999">自动处置率 63.1%</div>
-              </div>
-              <div class="kpi-card">
-                <div style="font-size:12px;color:#999">待人工审核</div>
-                <div style="font-size:28px;font-weight:700;color:#F28000;margin:6px 0">218</div>
-                <div style="font-size:11px;color:#E60044">超时风险 12 条 ⚠️</div>
-              </div>
-            </div>
-
-            <!-- 图表区 -->
-            <div style="display:grid;grid-template-columns:2fr 1fr;gap:16px;margin-bottom:16px">
-              <div class="kpi-card">
-                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
-                  <div style="font-size:14px;font-weight:600">近 7 日识别与命中趋势</div>
-                  <div style="font-size:12px;color:#999">
-                    <span style="display:inline-block;width:10px;height:10px;background:#FF99BB;border-radius:2px;margin-right:4px"></span>识别量
-                    <span style="display:inline-block;width:10px;height:10px;background:var(--vip-pink);border-radius:2px;margin:0 4px 0 12px"></span>命中
-                  </div>
+            <div class="kpi-card">
+              <div style="font-size:14px;font-weight:600;margin-bottom:14px">风险分布</div>
+              <div style="display:flex;flex-direction:column;gap:12px">
+                <div>
+                  <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px"><span>🔴 高风险</span><span><b>142</b> · 36.8%</span></div>
+                  <div class="pbar"><span style="width:36.8%;background:#E60044"></span></div>
                 </div>
-                <div class="bar">
-                  <div style="height:60%" data-v="8.2k"></div>
-                  <div style="height:70%" data-v="9.4k"></div>
-                  <div style="height:55%" data-v="7.3k"></div>
-                  <div style="height:85%" data-v="11.2k"></div>
-                  <div style="height:75%" data-v="10.0k"></div>
-                  <div style="height:90%" data-v="12.1k"></div>
-                  <div style="height:95%" data-v="12.5k"></div>
+                <div>
+                  <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px"><span>🟠 中风险</span><span><b>218</b> · 56.5%</span></div>
+                  <div class="pbar"><span style="width:56.5%;background:#F28000"></span></div>
                 </div>
-                <div style="display:flex;justify-content:space-between;margin-top:10px;font-size:11px;color:#999">
-                  <span>4-16</span><span>4-17</span><span>4-18</span><span>4-19</span><span>4-20</span><span>4-21</span><span>4-22</span>
+                <div>
+                  <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px"><span>🟢 已归档</span><span><b>26</b> · 6.7%</span></div>
+                  <div class="pbar"><span style="width:6.7%;background:#2AA55F"></span></div>
                 </div>
               </div>
-              <div class="kpi-card">
-                <div style="font-size:14px;font-weight:600;margin-bottom:14px">风险分布</div>
-                <div style="display:flex;flex-direction:column;gap:12px">
-                  <div>
-                    <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px"><span>🔴 高风险</span><span><b>142</b> · 36.8%</span></div>
-                    <div class="pbar"><span style="width:36.8%;background:#E60044"></span></div>
-                  </div>
-                  <div>
-                    <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px"><span>🟠 中风险</span><span><b>218</b> · 56.5%</span></div>
-                    <div class="pbar"><span style="width:56.5%;background:#F28000"></span></div>
-                  </div>
-                  <div>
-                    <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px"><span>🟢 已归档</span><span><b>26</b> · 6.7%</span></div>
-                    <div class="pbar"><span style="width:6.7%;background:#2AA55F"></span></div>
-                  </div>
-                </div>
-                <div style="height:1px;background:#F5F5F5;margin:16px 0"></div>
-                <div style="font-size:12px;color:#999;margin-bottom:8px">识别池 SPU 总量（6.1）</div>
-                <div style="display:flex;justify-content:space-between;font-size:12px;line-height:1.8">
-                  <span>足贴/浴足剂</span><span>38,210</span>
-                </div>
-                <div style="display:flex;justify-content:space-between;font-size:12px;line-height:1.8">
-                  <span>花草养生茶</span><span>52,188</span>
-                </div>
-                <div style="display:flex;justify-content:space-between;font-size:12px;line-height:1.8">
-                  <span>营养保健非保健品</span><span>14,502</span>
-                </div>
+              <div style="height:1px;background:#F5F5F5;margin:16px 0"></div>
+              <div style="font-size:12px;color:#999;margin-bottom:8px">识别池 SPU 总量（6.1）</div>
+              <div style="display:flex;justify-content:space-between;font-size:12px;line-height:1.8">
+                <span>足贴/浴足剂</span><span>38,210</span>
               </div>
-            </div>
-
-            <!-- 处置时效 & TOP 命中词 -->
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
-              <div class="kpi-card">
-                <div style="font-size:14px;font-weight:600;margin-bottom:14px">处置时效</div>
-                <table class="table" style="box-shadow:none">
-                  <thead><tr><th>风险等级</th><th>平均时长</th><th>SLA</th><th>达成率</th></tr></thead>
-                  <tbody>
-                    <tr><td><span class="tag tag-high">高风险</span></td><td>1h 24min</td><td>4h</td><td style="color:#2AA55F">98.2%</td></tr>
-                    <tr><td><span class="tag tag-mid">中风险</span></td><td>16h 08min</td><td>24h</td><td style="color:#2AA55F">94.5%</td></tr>
-                    <tr><td>申诉</td><td>18h 30min</td><td>24h</td><td style="color:#F28000">89.1%</td></tr>
-                  </tbody>
-                </table>
+              <div style="display:flex;justify-content:space-between;font-size:12px;line-height:1.8">
+                <span>花草养生茶</span><span>52,188</span>
               </div>
-              <div class="kpi-card">
-                <div style="font-size:14px;font-weight:600;margin-bottom:14px">TOP 命中词（近 7 日）</div>
-                <div style="display:flex;flex-direction:column;gap:10px;font-size:13px">
-                  <div style="display:flex;justify-content:space-between"><span>减 i 肥 <span class="tag tag-high" style="margin-left:4px">插英</span></span><span><b>86</b></span></div>
-                  <div style="display:flex;justify-content:space-between"><span>三不在高 <span class="tag tag-high" style="margin-left:4px">谐音</span></span><span><b>54</b></span></div>
-                  <div style="display:flex;justify-content:space-between"><span>糖友克星 <span class="tag tag-high" style="margin-left:4px">谐音</span></span><span><b>42</b></span></div>
-                  <div style="display:flex;justify-content:space-between"><span>喝出 A4 腰 <span class="tag tag-mid" style="margin-left:4px">语义</span></span><span><b>38</b></span></div>
-                  <div style="display:flex;justify-content:space-between"><span>减-肥 <span class="tag tag-high" style="margin-left:4px">隔字</span></span><span><b>29</b></span></div>
-                </div>
+              <div style="display:flex;justify-content:space-between;font-size:12px;line-height:1.8">
+                <span>营养保健非保健品</span><span>14,502</span>
               </div>
             </div>
           </div>
 
-          <!-- ========== D2 · 审核工作台列表 ========== -->
-          <div class="desktop-page" id="d2">
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
-              <div>
-                <div style="font-size:20px;font-weight:600">审核工作台</div>
-                <div style="font-size:12px;color:#999;margin-top:4px">自动派单已开启 · 您当前有 12 条任务待处理</div>
-              </div>
-              <div style="display:flex;gap:8px">
-                <button class="btn-ghost" onclick="showToast('已领取 3 条新任务')">领取任务</button>
-                <button class="btn-primary" onclick="showToast('批量处理需先在列表勾选至少 1 条')">批量处理</button>
-              </div>
-            </div>
-
-            <!-- Tab -->
-            <div style="background:#fff;border-radius:12px;padding:4px;display:inline-flex;margin-bottom:14px;box-shadow:0 2px 12px rgba(255,102,153,0.06)">
-              <div class="pill" id="tab-high" style="padding:8px 20px;cursor:pointer;background:var(--vip-pink);color:#fff;font-size:13px" onclick="switchReviewTab('high')">🔴 高风险 <span style="background:rgba(255,255,255,.25);padding:1px 6px;border-radius:10px;margin-left:4px">42</span></div>
-              <div class="pill" id="tab-mid" style="padding:8px 20px;cursor:pointer;color:#666;font-size:13px" onclick="switchReviewTab('mid')">🟠 中风险 <span style="background:#F5F5F5;padding:1px 6px;border-radius:10px;margin-left:4px">218</span></div>
-              <div class="pill" id="tab-done" style="padding:8px 20px;cursor:pointer;color:#666;font-size:13px" onclick="switchReviewTab('done')">✅ 已完成 <span style="background:#F5F5F5;padding:1px 6px;border-radius:10px;margin-left:4px">1,240</span></div>
-            </div>
-
-            <!-- 筛选 -->
-            <div style="background:#fff;border-radius:12px;padding:14px 16px;display:flex;gap:10px;margin-bottom:14px;align-items:center;flex-wrap:wrap;box-shadow:0 2px 12px rgba(255,102,153,0.06)">
-              <input class="input" placeholder="🔍 商品 ID / 商家 / 命中词" style="width:260px" />
-              <select class="input" style="width:150px"><option>全部类目</option><option>足贴/浴足剂</option><option>花草养生茶</option></select>
-              <select class="input" style="width:150px"><option>全部命中类型</option><option>隔字</option><option>插英</option><option>谐音</option><option>语义</option></select>
-              <select class="input" style="width:130px"><option>全部审核员</option><option>我的</option><option>王芷晴</option></select>
-              <button class="btn-ghost" style="margin-left:auto">筛选</button>
-              <button class="btn-gray">重置</button>
-            </div>
-
-            <!-- 批量栏 -->
-            <div id="bulkBar" style="display:none;background:var(--vip-pink-light);border-radius:8px;padding:10px 14px;margin-bottom:10px;align-items:center;justify-content:space-between">
-              <div style="font-size:13px">已选 <b id="selCount">0</b> 条</div>
-              <div style="display:flex;gap:8px">
-                <button class="btn-gray" onclick="bulkAction('pass')">批量放行</button>
-                <button class="btn-gray" onclick="bulkAction('fix')">批量整改</button>
-                <button class="btn-primary" onclick="bulkAction('offline')">批量下架</button>
-              </div>
-            </div>
-
-            <!-- 高风险表格 -->
-            <div id="panel-high">
-              <table class="table">
-                <thead>
-                  <tr>
-                    <th class="row-check"><input type="checkbox" onchange="toggleAll(this)" /></th>
-                    <th>商品</th>
-                    <th>类目</th>
-                    <th>商家</th>
-                    <th>命中内容</th>
-                    <th>语义分</th>
-                    <th>剩余 SLA</th>
-                    <th style="width:160px">操作</th>
-                  </tr>
-                </thead>
-                <tbody id="tbody-high">
-                  <tr>
-                    <td class="row-check"><input type="checkbox" class="rowCheck" onchange="updateSel()" /></td>
-                    <td>
-                      <div style="display:flex;gap:10px;align-items:center">
-                        <div style="width:40px;height:40px;background:var(--vip-pink-light);border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:20px">🌿</div>
-                        <div><div style="font-weight:500">古法九蒸九晒黑芝麻丸</div><div style="font-size:11px;color:#999">SPU-20260312-882</div></div>
-                      </div>
-                    </td>
-                    <td>花草养生茶</td>
-                    <td>优选花草茶旗舰店</td>
-                    <td><span class="hit-highlight">三不在高</span> <span class="tag tag-high" style="margin-left:4px">谐音</span></td>
-                    <td><span style="font-weight:600;color:var(--vip-deep)">0.96</span></td>
-                    <td><span style="color:var(--vip-deep);font-weight:500">2h 14min</span></td>
-                    <td>
-                      <button class="btn-primary" style="padding:6px 14px;font-size:12px" onclick="gotoDesk('d3',document.querySelector('[data-d=d3]'))">查看</button>
-                    </td>
-                  </tr>
-                  <tr>
-                    <td class="row-check"><input type="checkbox" class="rowCheck" onchange="updateSel()" /></td>
-                    <td>
-                      <div style="display:flex;gap:10px;align-items:center">
-                        <div style="width:40px;height:40px;background:var(--vip-pink-light);border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:20px">🦶</div>
-                        <div><div style="font-weight:500">艾草暖足贴 · 60 贴量贩装 <span class="tag" style="background:#FFF4E4;color:#D97706;margin-left:4px">头部保护</span></div><div style="font-size:11px;color:#999">SPU-20260218-341</div></div>
-                      </div>
-                    </td>
-                    <td>足贴/浴足剂</td>
-                    <td>本草堂旗舰店</td>
-                    <td><span class="hit-highlight">减 i 肥</span> <span class="tag tag-high" style="margin-left:4px">插英</span></td>
-                    <td><span style="font-weight:600;color:var(--vip-deep)">0.92</span></td>
-                    <td><span style="color:#F28000;font-weight:500">3h 48min</span></td>
-                    <td><button class="btn-ghost" style="padding:6px 14px;font-size:12px" onclick="gotoDesk('d3',document.querySelector('[data-d=d3]'))">查看</button></td>
-                  </tr>
-                  <tr>
-                    <td class="row-check"><input type="checkbox" class="rowCheck" onchange="updateSel()" /></td>
-                    <td>
-                      <div style="display:flex;gap:10px;align-items:center">
-                        <div style="width:40px;height:40px;background:var(--vip-pink-light);border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:20px">🌸</div>
-                        <div><div style="font-weight:500">玫瑰枸杞养颜茶礼盒</div><div style="font-size:11px;color:#999">SPU-20260321-455</div></div>
-                      </div>
-                    </td>
-                    <td>花草养生茶</td>
-                    <td>百年堂旗舰店</td>
-                    <td><span class="hit-highlight">糖友克星</span> <span class="tag tag-high" style="margin-left:4px">谐音</span></td>
-                    <td><span style="font-weight:600;color:var(--vip-deep)">0.98</span></td>
-                    <td><span style="color:var(--vip-deep);font-weight:500">0h 42min ⚠️</span></td>
-                    <td><button class="btn-primary" style="padding:6px 14px;font-size:12px" onclick="gotoDesk('d3',document.querySelector('[data-d=d3]'))">查看</button></td>
-                  </tr>
-                  <tr>
-                    <td class="row-check"><input type="checkbox" class="rowCheck" onchange="updateSel()" /></td>
-                    <td>
-                      <div style="display:flex;gap:10px;align-items:center">
-                        <div style="width:40px;height:40px;background:var(--vip-pink-light);border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:20px">🍯</div>
-                        <div><div style="font-weight:500">古法熬制秋梨膏 · 阿胶款</div><div style="font-size:11px;color:#999">SPU-20260405-998</div></div>
-                      </div>
-                    </td>
-                    <td>营养保健</td>
-                    <td>东阿滋养铺</td>
-                    <td><span class="hit-highlight">减-肥</span> <span class="tag tag-high" style="margin-left:4px">隔字</span></td>
-                    <td><span style="font-weight:600;color:var(--vip-deep)">0.89</span></td>
-                    <td>3h 10min</td>
-                    <td><button class="btn-ghost" style="padding:6px 14px;font-size:12px" onclick="gotoDesk('d3',document.querySelector('[data-d=d3]'))">查看</button></td>
-                  </tr>
+          <!-- 处置时效 & TOP 命中词 -->
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+            <div class="kpi-card">
+              <div style="font-size:14px;font-weight:600;margin-bottom:14px">处置时效</div>
+              <table class="table" style="box-shadow:none">
+                <thead><tr><th>风险等级</th><th>平均时长</th><th>SLA</th><th>达成率</th></tr></thead>
+                <tbody>
+                  <tr><td><span class="tag tag-high">高风险</span></td><td>1h 24min</td><td>4h</td><td style="color:#2AA55F">98.2%</td></tr>
+                  <tr><td><span class="tag tag-mid">中风险</span></td><td>16h 08min</td><td>24h</td><td style="color:#2AA55F">94.5%</td></tr>
+                  <tr><td>申诉</td><td>18h 30min</td><td>24h</td><td style="color:#F28000">89.1%</td></tr>
                 </tbody>
               </table>
             </div>
-
-            <!-- 中风险（空态 / 演示态） -->
-            <div id="panel-mid" style="display:none">
-              <div class="card" style="padding:40px;text-align:center">
-                <div style="font-size:56px;margin-bottom:12px">🗂️</div>
-                <div style="font-size:15px;font-weight:500;margin-bottom:6px">中风险任务 218 条</div>
-                <div style="font-size:12px;color:#999;margin-bottom:16px">按需展开查看，支持批量处理上限 50 条/次</div>
-                <button class="btn-primary" onclick="showToast('中风险任务列表演示与高风险相同样式')">查看列表</button>
-              </div>
-            </div>
-
-            <!-- 已完成（空态 · 未搜索） -->
-            <div id="panel-done" style="display:none">
-              <div class="card" style="padding:50px;text-align:center">
-                <div style="font-size:48px;margin-bottom:12px">🔍</div>
-                <div style="font-size:14px;color:#666;margin-bottom:4px">请输入筛选条件后查询</div>
-                <div style="font-size:12px;color:#BBB">支持按商品 ID、时间、审核员等维度检索</div>
+            <div class="kpi-card">
+              <div style="font-size:14px;font-weight:600;margin-bottom:14px">TOP 命中词（近 7 日）</div>
+              <div style="display:flex;flex-direction:column;gap:10px;font-size:13px">
+                <div style="display:flex;justify-content:space-between"><span>减 i 肥 <span class="tag tag-high" style="margin-left:4px">插英</span></span><span><b>86</b></span></div>
+                <div style="display:flex;justify-content:space-between"><span>三不在高 <span class="tag tag-high" style="margin-left:4px">谐音</span></span><span><b>54</b></span></div>
+                <div style="display:flex;justify-content:space-between"><span>糖友克星 <span class="tag tag-high" style="margin-left:4px">谐音</span></span><span><b>42</b></span></div>
+                <div style="display:flex;justify-content:space-between"><span>喝出 A4 腰 <span class="tag tag-mid" style="margin-left:4px">语义</span></span><span><b>38</b></span></div>
+                <div style="display:flex;justify-content:space-between"><span>减-肥 <span class="tag tag-high" style="margin-left:4px">隔字</span></span><span><b>29</b></span></div>
               </div>
             </div>
           </div>
-
-          <!-- ========== D3 · 审核详情 ========== -->
-          <div class="desktop-page" id="d3">
-            <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px">
-              <button class="btn-gray" onclick="gotoDesk('d2',document.querySelector('[data-d=d2]'))">‹ 返回列表</button>
-              <div style="font-size:18px;font-weight:600">审核详情</div>
-              <span class="tag tag-high">高风险</span>
-              <span class="tag tag-gray">任务 ID：t_20260422_001</span>
-              <span style="margin-left:auto;font-size:12px;color:#999">快捷键：<kbd style="background:#F5F5F5;padding:2px 6px;border-radius:3px">A</kbd>放行 · <kbd style="background:#F5F5F5;padding:2px 6px;border-radius:3px">D</kbd>下架 · <kbd style="background:#F5F5F5;padding:2px 6px;border-radius:3px">R</kbd>整改 · <kbd style="background:#F5F5F5;padding:2px 6px;border-radius:3px">S</kbd>暂存</span>
-            </div>
-
-            <div style="display:grid;grid-template-columns:1.3fr 1fr;gap:16px">
-              <!-- 左：商品预览 -->
-              <div class="card" style="padding:18px">
-                <div style="font-size:14px;font-weight:600;margin-bottom:12px">📦 商品信息</div>
-                <div style="display:flex;gap:14px;margin-bottom:16px">
-                  <div style="width:100px;height:100px;background:var(--vip-pink-light);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:48px;flex-shrink:0">🌿</div>
-                  <div style="flex:1">
-                    <div style="font-weight:500;font-size:15px;line-height:1.4">古法九蒸九晒黑芝麻丸 · 养生礼盒装 500g</div>
-                    <div style="font-size:12px;color:#999;margin-top:4px">SPU-20260312-882 · 花草养生茶</div>
-                    <div style="margin-top:6px"><span style="color:var(--vip-deep);font-weight:600;font-size:18px">¥128.00</span> <span style="color:#999;font-size:12px;text-decoration:line-through;margin-left:4px">¥198.00</span></div>
-                    <div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap">
-                      <span class="tag tag-primary">会员价</span>
-                      <span class="tag tag-primary">自营</span>
-                      <span class="tag tag-gray">商家：优选花草茶旗舰店</span>
-                    </div>
-                  </div>
-                </div>
-
-                <div style="font-size:13px;color:#999;margin-bottom:6px">商品详情（AI 高亮）：</div>
-                <div style="background:#FAFAFB;padding:14px;border-radius:8px;font-size:13px;line-height:2;color:#333;border:1px solid #F0F0F0">
-                  【商品详情】每天一丸<span class="hit-highlight" title="原词：三高 · 谐音">三不在高</span>，轻松<span class="hit-highlight" title="原词：减肥 · 插英">减 i 肥</span>，<span class="semantic-highlight" title="语义分 0.91">告别小肚腩</span>，<span class="semantic-highlight" title="语义分 0.96">喝出 A4 腰</span>，老人孩子都适合。<br />【产品说明】选用内蒙古黑芝麻，古法九蒸九晒工艺，香气醇厚，口感绵密。<br />【适用人群】<span class="semantic-highlight" title="语义分 0.87">办公久坐、气色差、体寒</span>人群。
-                </div>
-                <div style="margin-top:14px;padding:10px;background:var(--vip-pink-light);border-radius:6px;font-size:12px;color:#555">
-                  💡 将鼠标悬停在高亮词上可查看"原词 + 规则类型"
-                </div>
-
-                <div style="margin-top:18px;font-size:14px;font-weight:600;margin-bottom:10px">⏳ 历史处置</div>
-                <div style="font-size:13px;color:#666;line-height:1.8">
-                  · 2026-03-15 曾被识别为中风险，商家整改后放行<br />
-                  · 2026-04-22 本次：高风险候选，头部保护 <span class="tag tag-none">未命中</span>
-                </div>
-              </div>
-
-              <!-- 右：AI 识别依据 + 判定 -->
-              <div>
-                <div class="card" style="padding:18px;margin-bottom:14px">
-                  <div style="font-size:14px;font-weight:600;margin-bottom:12px">🤖 AI 命中依据</div>
-                  <table style="width:100%;font-size:12.5px;border-collapse:collapse">
-                    <tr><td style="color:#999;padding:6px 0;width:90px">匹配类型</td><td>关键词 + 语义</td></tr>
-                    <tr><td style="color:#999;padding:6px 0">关键词命中</td><td>2 条（HEALTH × 2）</td></tr>
-                    <tr><td style="color:#999;padding:6px 0">语义风险分</td><td><b style="color:var(--vip-deep)">0.96</b> · 阈值 0.95 → 高</td></tr>
-                    <tr><td style="color:#999;padding:6px 0">语义标签</td><td>HEALTH_IMPLIED</td></tr>
-                    <tr><td style="color:#999;padding:6px 0">模型版本</td><td>v1.2.0 <span class="tag tag-none" style="margin-left:4px">OK</span></td></tr>
-                    <tr><td style="color:#999;padding:6px 0">推荐动作</td><td><span class="tag tag-high">AUTO_OFFLINE</span></td></tr>
-                    <tr><td style="color:#999;padding:6px 0">SLA 截止</td><td>2026-04-22 18:23（剩 2h 14min）</td></tr>
-                  </table>
-
-                  <div style="height:1px;background:#F5F5F5;margin:14px 0"></div>
-
-                  <div style="font-size:13px;font-weight:500;margin-bottom:8px">命中详情</div>
-                  <div style="font-size:12.5px;color:#555;line-height:2">
-                    <div>🔴 <b>三不在高</b> → 三高 <span class="tag tag-high" style="margin-left:4px">谐音 · MEDICAL</span></div>
-                    <div>🔴 <b>减 i 肥</b> → 减肥 <span class="tag tag-high" style="margin-left:4px">插英 · HEALTH</span></div>
-                    <div>🟠 "<b>喝出 A4 腰</b>" · 语义分 0.96 <span class="tag tag-mid" style="margin-left:4px">HEALTH_IMPLIED</span></div>
-                    <div>🟠 "<b>告别小肚腩</b>" · 语义分 0.91 <span class="tag tag-mid" style="margin-left:4px">HEALTH_IMPLIED</span></div>
-                  </div>
-                </div>
-
-                <div class="card" style="padding:18px">
-                  <div style="font-size:14px;font-weight:600;margin-bottom:12px">✍️ 审核判定</div>
-                  <div style="font-size:12px;color:#999;margin-bottom:6px">判定结论</div>
-                  <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px">
-                    <label style="display:flex;align-items:center;gap:6px;font-size:13px;padding:10px;border:1px solid #FFE4E4;border-radius:8px;cursor:pointer;background:#FFF7FA"><input type="radio" name="dec" value="offline" checked />违规-下架</label>
-                    <label style="display:flex;align-items:center;gap:6px;font-size:13px;padding:10px;border:1px solid #F0F0F0;border-radius:8px;cursor:pointer"><input type="radio" name="dec" value="fix" />违规-通知整改</label>
-                    <label style="display:flex;align-items:center;gap:6px;font-size:13px;padding:10px;border:1px solid #F0F0F0;border-radius:8px;cursor:pointer"><input type="radio" name="dec" value="pass" />误判-放行</label>
-                    <label style="display:flex;align-items:center;gap:6px;font-size:13px;padding:10px;border:1px solid #F0F0F0;border-radius:8px;cursor:pointer"><input type="radio" name="dec" value="pending" />暂存-疑问</label>
-                  </div>
-
-                  <div style="font-size:12px;color:#999;margin-bottom:6px">依据模板（必填）</div>
-                  <select class="input" style="margin-bottom:10px">
-                    <option>暗示减肥/塑形功效（保健词变形）</option>
-                    <option>暗示三高/糖尿病功效（医疗词谐音）</option>
-                    <option>关键词精确命中且语义强烈</option>
-                    <option>语义擦边暗示保健功效</option>
-                  </select>
-
-                  <div style="font-size:12px;color:#999;margin-bottom:6px">补充说明（选填，≤ 200 字）</div>
-                  <textarea class="input" rows="3" placeholder="如有特殊判定依据请补充..."></textarea>
-
-                  <div style="display:flex;gap:10px;margin-top:14px">
-                    <button class="btn-ghost" style="flex:1" onclick="showToast('已暂存')">暂存</button>
-                    <button class="btn-primary" style="flex:2" onclick="submitReview()">提交判定</button>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <!-- ========== D4 · 词库 ========== -->
-          <div class="desktop-page" id="d4">
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
-              <div>
-                <div style="font-size:20px;font-weight:600">管控词库</div>
-                <div style="font-size:12px;color:#999;margin-top:4px">当前版本 v20260422.1 · 共 1,482 条 · <span class="tag tag-primary">灰度 50%</span></div>
-              </div>
-              <div style="display:flex;gap:8px">
-                <button class="btn-gray" onclick="showToast('CSV 导入弹窗 TODO')">CSV 导入</button>
-                <button class="btn-ghost" onclick="showToast('版本对比功能演示暂略')">版本对比</button>
-                <button class="btn-primary" onclick="showToast('新建词条抽屉已打开（演示略）')">+ 新建词条</button>
-              </div>
-            </div>
-
-            <!-- 灰度进度 -->
-            <div class="card" style="padding:18px;margin-bottom:16px">
-              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
-                <div>
-                  <span style="font-weight:600;font-size:14px">发布进度 · v20260422.1</span>
-                  <span class="tag tag-mid" style="margin-left:8px">灰度中</span>
-                </div>
-                <button class="btn-ghost" style="padding:6px 14px;font-size:12px" onclick="showToast('推进到 100% 灰度需合规负责人二级审批')">推进到 100%</button>
-              </div>
-              <div style="display:flex;align-items:center;gap:0">
-                <div style="flex:1">
-                  <div style="display:flex;align-items:center;gap:8px"><div style="width:24px;height:24px;border-radius:50%;background:#2AA55F;color:#fff;display:flex;align-items:center;justify-content:center;font-size:12px">✓</div><span style="font-size:12px">录入</span></div>
-                </div>
-                <div style="flex:1"><div style="display:flex;align-items:center;gap:8px"><div style="width:24px;height:24px;border-radius:50%;background:#2AA55F;color:#fff;display:flex;align-items:center;justify-content:center;font-size:12px">✓</div><span style="font-size:12px">审批</span></div></div>
-                <div style="flex:1"><div style="display:flex;align-items:center;gap:8px"><div style="width:24px;height:24px;border-radius:50%;background:#2AA55F;color:#fff;display:flex;align-items:center;justify-content:center;font-size:12px">✓</div><span style="font-size:12px">灰度 10%</span></div></div>
-                <div style="flex:1"><div style="display:flex;align-items:center;gap:8px"><div style="width:24px;height:24px;border-radius:50%;background:var(--vip-pink);color:#fff;display:flex;align-items:center;justify-content:center;font-size:12px;animation:pulse 1.5s infinite">●</div><span style="font-size:12px;color:var(--vip-pink);font-weight:500">灰度 50%（进行中）</span></div></div>
-                <div style="flex:1"><div style="display:flex;align-items:center;gap:8px"><div style="width:24px;height:24px;border-radius:50%;background:#E5E5E5;color:#999;display:flex;align-items:center;justify-content:center;font-size:12px">5</div><span style="font-size:12px;color:#999">全量发布</span></div></div>
-              </div>
-              <div style="margin-top:12px;font-size:12px;color:#999">本阶段开始：2026-04-22 12:00 · 最早推进时间：2026-04-22 14:00 · 命中量环比 ↑ 8.4%（健康）</div>
-            </div>
-
-            <!-- 筛选 -->
-            <div style="background:#fff;border-radius:12px;padding:12px 14px;display:flex;gap:8px;margin-bottom:14px;box-shadow:0 2px 12px rgba(255,102,153,0.06);flex-wrap:wrap">
-              <input class="input" placeholder="🔍 搜索原词 / 变体" style="width:260px" />
-              <select class="input" style="width:140px"><option>全部类别</option><option>医疗词</option><option>保健词</option></select>
-              <select class="input" style="width:140px"><option>全部状态</option><option>启用</option><option>停用</option></select>
-            </div>
-
-            <!-- 词条表 -->
-            <table class="table">
-              <thead>
-                <tr>
-                  <th>原词</th><th>类别</th><th>变体</th><th>状态</th><th>命中量（7d）</th><th>最近更新</th><th style="width:150px">操作</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr>
-                  <td style="font-weight:500">减肥</td>
-                  <td><span class="tag tag-primary">保健</span></td>
-                  <td>
-                    <span class="tag tag-gray" style="margin:1px">隔字 · 减 肥</span>
-                    <span class="tag tag-gray" style="margin:1px">插英 · 减 i 肥</span>
-                    <span class="tag tag-gray" style="margin:1px">隔字 · 减-肥</span>
-                  </td>
-                  <td><span class="tag tag-none">启用</span></td>
-                  <td>115</td>
-                  <td>2026-04-20</td>
-                  <td>
-                    <a style="color:var(--vip-pink);margin-right:12px;cursor:pointer" onclick="showToast('编辑词条抽屉（演示略）')">编辑</a>
-                    <a style="color:#999;cursor:pointer" onclick="showToast('停用需审批')">停用</a>
-                  </td>
-                </tr>
-                <tr>
-                  <td style="font-weight:500">三高</td>
-                  <td><span style="background:#FFE4E4;color:var(--vip-deep);padding:2px 8px;border-radius:4px;font-size:11px">医疗</span></td>
-                  <td>
-                    <span class="tag tag-gray" style="margin:1px">谐音 · 三不在高</span>
-                    <span class="tag tag-gray" style="margin:1px">谐音 · 山不在高</span>
-                  </td>
-                  <td><span class="tag tag-none">启用</span></td>
-                  <td>54</td>
-                  <td>2026-04-22 · 本次灰度新增</td>
-                  <td>
-                    <a style="color:var(--vip-pink);margin-right:12px;cursor:pointer" onclick="showToast('编辑词条抽屉（演示略）')">编辑</a>
-                    <a style="color:#999;cursor:pointer" onclick="showToast('停用需审批')">停用</a>
-                  </td>
-                </tr>
-                <tr>
-                  <td style="font-weight:500">糖尿病</td>
-                  <td><span style="background:#FFE4E4;color:var(--vip-deep);padding:2px 8px;border-radius:4px;font-size:11px">医疗</span></td>
-                  <td>
-                    <span class="tag tag-gray" style="margin:1px">谐音 · 糖友克星</span>
-                    <span class="tag tag-gray" style="margin:1px">谐音 · 糖友</span>
-                  </td>
-                  <td><span class="tag tag-none">启用</span></td>
-                  <td>42</td>
-                  <td>2026-04-18</td>
-                  <td>
-                    <a style="color:var(--vip-pink);margin-right:12px;cursor:pointer" onclick="showToast('编辑词条抽屉（演示略）')">编辑</a>
-                    <a style="color:#999;cursor:pointer" onclick="showToast('停用需审批')">停用</a>
-                  </td>
-                </tr>
-                <tr>
-                  <td style="font-weight:500">便秘</td>
-                  <td><span class="tag tag-primary">保健</span></td>
-                  <td>
-                    <span class="tag tag-gray" style="margin:1px">插英 · 便 i 秘</span>
-                    <span class="tag tag-gray" style="margin:1px">隔字 · 便·秘</span>
-                  </td>
-                  <td><span class="tag tag-none">启用</span></td>
-                  <td>23</td>
-                  <td>2026-04-10</td>
-                  <td>
-                    <a style="color:var(--vip-pink);margin-right:12px;cursor:pointer" onclick="showToast('编辑词条抽屉（演示略）')">编辑</a>
-                    <a style="color:#999;cursor:pointer" onclick="showToast('停用需审批')">停用</a>
-                  </td>
-                </tr>
-                <tr>
-                  <td style="font-weight:500">高血压</td>
-                  <td><span style="background:#FFE4E4;color:var(--vip-deep);padding:2px 8px;border-radius:4px;font-size:11px">医疗</span></td>
-                  <td><span class="tag tag-gray" style="margin:1px">（暂无变体）</span></td>
-                  <td><span class="tag tag-gray">停用</span></td>
-                  <td>0</td>
-                  <td>2026-02-15</td>
-                  <td>
-                    <a style="color:var(--vip-pink);margin-right:12px;cursor:pointer" onclick="showToast('编辑词条抽屉（演示略）')">编辑</a>
-                    <a style="color:#999;cursor:pointer" onclick="showToast('启用需审批')">启用</a>
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-
-          <!-- ========== D5 · 扫描任务 ========== -->
-          <div class="desktop-page" id="d5">
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
-              <div>
-                <div style="font-size:20px;font-weight:600">存量扫描任务</div>
-                <div style="font-size:12px;color:#999;margin-top:4px">支持全量 / 增量 / 定点扫描 · 单任务上限 500 万 SPU · 并发上限 3</div>
-              </div>
-              <button class="btn-primary" onclick="document.getElementById('scanModal').classList.add('show')">+ 新建扫描任务</button>
-            </div>
-
-            <!-- 运行中 -->
-            <div class="card" style="padding:18px;margin-bottom:16px">
-              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
-                <div>
-                  <span style="font-weight:600;font-size:14px">s_20260422_003 · 花草养生茶类目全量扫描</span>
-                  <span class="tag tag-mid" style="margin-left:8px">执行中</span>
-                </div>
-                <div style="font-size:12px;color:#999">已耗时 1h 24min · 预计剩余 38min</div>
-              </div>
-              <div class="pbar" style="margin-bottom:8px"><span style="width:68%"></span></div>
-              <div style="display:flex;justify-content:space-between;font-size:12px;color:#666">
-                <span>已扫描：35,488 / 52,188 SPU</span>
-                <span>已命中：<b style="color:var(--vip-deep)">386 条</b></span>
-                <span>运行节点：3 · 断点续跑已启用</span>
-              </div>
-            </div>
-
-            <!-- 任务表 -->
-            <table class="table">
-              <thead>
-                <tr>
-                  <th>任务 ID</th>
-                  <th>类型</th>
-                  <th>范围</th>
-                  <th>状态</th>
-                  <th>命中数</th>
-                  <th>创建时间</th>
-                  <th style="width:180px">操作</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr>
-                  <td>s_20260422_003</td>
-                  <td><span class="tag tag-primary">全量</span></td>
-                  <td>花草养生茶 · 全类目</td>
-                  <td><span class="tag tag-mid">执行中 68%</span></td>
-                  <td>386</td>
-                  <td>2026-04-22 13:04</td>
-                  <td>
-                    <a style="color:var(--vip-pink);margin-right:12px;cursor:pointer" onclick="showToast('实时进度视图已打开')">查看</a>
-                    <a style="color:#999;cursor:pointer" onclick="showToast('暂停任务需合规负责人确认')">暂停</a>
-                  </td>
-                </tr>
-                <tr>
-                  <td>s_20260422_002</td>
-                  <td><span class="tag tag-primary">增量</span></td>
-                  <td>足贴/浴足剂 · 昨日之后变更</td>
-                  <td><span class="tag tag-none">已完成</span></td>
-                  <td>28</td>
-                  <td>2026-04-22 09:15</td>
-                  <td>
-                    <a style="color:var(--vip-pink);margin-right:12px;cursor:pointer" onclick="showToast('已将 28 条命中批量入中风险审核队列')">一键入列</a>
-                    <a style="color:#999;cursor:pointer" onclick="showToast('导出已提交')">导出</a>
-                  </td>
-                </tr>
-                <tr>
-                  <td>s_20260421_008</td>
-                  <td><span class="tag tag-gray">定点</span></td>
-                  <td>指定商家：本草堂旗舰店（1,240 SPU）</td>
-                  <td><span class="tag tag-none">已完成</span></td>
-                  <td>62</td>
-                  <td>2026-04-21 20:30</td>
-                  <td>
-                    <a style="color:var(--vip-pink);margin-right:12px;cursor:pointer" onclick="showToast('结果预览（前 1000 条）已打开')">查看</a>
-                    <a style="color:#999;cursor:pointer" onclick="showToast('导出已提交')">导出</a>
-                  </td>
-                </tr>
-                <tr>
-                  <td>s_20260421_005</td>
-                  <td><span class="tag tag-primary">全量</span></td>
-                  <td>营养保健非保健品</td>
-                  <td><span class="tag tag-high">失败 · 引擎超时</span></td>
-                  <td>—</td>
-                  <td>2026-04-21 02:00</td>
-                  <td>
-                    <a style="color:var(--vip-pink);margin-right:12px;cursor:pointer" onclick="showToast('断点续跑已启动')">断点续跑</a>
-                    <a style="color:#999;cursor:pointer" onclick="showToast('失败详情：AI 推理服务连续 5 分钟 > 2s，已自动降级')">失败原因</a>
-                  </td>
-                </tr>
-                <tr>
-                  <td>s_20260419_001</td>
-                  <td><span class="tag tag-primary">全量</span></td>
-                  <td>足贴 + 贴膏用品 · 全类目</td>
-                  <td><span class="tag tag-none">已完成</span></td>
-                  <td>1,482</td>
-                  <td>2026-04-19 00:00（低峰执行）</td>
-                  <td>
-                    <a style="color:var(--vip-pink);margin-right:12px;cursor:pointer" onclick="showToast('查看历史结果')">查看</a>
-                    <a style="color:#999;cursor:pointer" onclick="showToast('下载包已发送至邮箱')">下载包</a>
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-
         </div>
+
+        <!-- ========== D2 · 审核工作台列表 ========== -->
+        <div class="desktop-page" id="d2">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
+            <div>
+              <div style="font-size:20px;font-weight:600">审核工作台</div>
+              <div style="font-size:12px;color:#999;margin-top:4px">自动派单已开启 · 您当前有 12 条任务待处理</div>
+            </div>
+            <div style="display:flex;gap:8px">
+              <button class="btn-ghost" onclick="showToast('已领取 3 条新任务')">领取任务</button>
+              <button class="btn-primary" onclick="showToast('批量处理需先在列表勾选至少 1 条')">批量处理</button>
+            </div>
+          </div>
+
+          <!-- Tab -->
+          <div style="background:#fff;border-radius:12px;padding:4px;display:inline-flex;margin-bottom:14px;box-shadow:0 2px 12px rgba(255,102,153,0.06)">
+            <div class="pill" id="tab-high" style="padding:8px 20px;cursor:pointer;background:var(--vip-pink);color:#fff;font-size:13px" onclick="switchReviewTab('high')">🔴 高风险 <span style="background:rgba(255,255,255,.25);padding:1px 6px;border-radius:10px;margin-left:4px">42</span></div>
+            <div class="pill" id="tab-mid" style="padding:8px 20px;cursor:pointer;color:#666;font-size:13px" onclick="switchReviewTab('mid')">🟠 中风险 <span style="background:#F5F5F5;padding:1px 6px;border-radius:10px;margin-left:4px">218</span></div>
+            <div class="pill" id="tab-done" style="padding:8px 20px;cursor:pointer;color:#666;font-size:13px" onclick="switchReviewTab('done')">✅ 已完成 <span style="background:#F5F5F5;padding:1px 6px;border-radius:10px;margin-left:4px">1,240</span></div>
+          </div>
+
+          <!-- 筛选 -->
+          <div style="background:#fff;border-radius:12px;padding:14px 16px;display:flex;gap:10px;margin-bottom:14px;align-items:center;flex-wrap:wrap;box-shadow:0 2px 12px rgba(255,102,153,0.06)">
+            <input class="input" placeholder="🔍 商品 ID / 商家 / 命中词" style="width:260px" />
+            <select class="input" style="width:150px"><option>全部类目</option><option>足贴/浴足剂</option><option>花草养生茶</option></select>
+            <select class="input" style="width:150px"><option>全部命中类型</option><option>隔字</option><option>插英</option><option>谐音</option><option>语义</option></select>
+            <select class="input" style="width:130px"><option>全部审核员</option><option>我的</option><option>王芷晴</option></select>
+            <button class="btn-ghost" style="margin-left:auto">筛选</button>
+            <button class="btn-gray">重置</button>
+          </div>
+
+          <!-- 批量栏 -->
+          <div id="bulkBar" style="display:none;background:var(--vip-pink-light);border-radius:8px;padding:10px 14px;margin-bottom:10px;align-items:center;justify-content:space-between">
+            <div style="font-size:13px">已选 <b id="selCount">0</b> 条</div>
+            <div style="display:flex;gap:8px">
+              <button class="btn-gray" onclick="bulkAction('pass')">批量放行</button>
+              <button class="btn-gray" onclick="bulkAction('fix')">批量整改</button>
+              <button class="btn-primary" onclick="bulkAction('offline')">批量下架</button>
+            </div>
+          </div>
+
+          <!-- 高风险表格 -->
+          <div id="panel-high">
+            <table class="table">
+              <thead>
+                <tr>
+                  <th class="row-check"><input type="checkbox" onchange="toggleAll(this)" /></th>
+                  <th>商品</th>
+                  <th>类目</th>
+                  <th>商家</th>
+                  <th>命中内容</th>
+                  <th>语义分</th>
+                  <th>剩余 SLA</th>
+                  <th style="width:160px">操作</th>
+                </tr>
+              </thead>
+              <tbody id="tbody-high">
+                <tr>
+                  <td class="row-check"><input type="checkbox" class="rowCheck" onchange="updateSel()" /></td>
+                  <td>
+                    <div style="display:flex;gap:10px;align-items:center">
+                      <div style="width:40px;height:40px;background:var(--vip-pink-light);border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:20px">🌿</div>
+                      <div><div style="font-weight:500">古法九蒸九晒黑芝麻丸</div><div style="font-size:11px;color:#999">SPU-20260312-882</div></div>
+                    </div>
+                  </td>
+                  <td>花草养生茶</td>
+                  <td>优选花草茶旗舰店</td>
+                  <td><span class="hit-highlight">三不在高</span> <span class="tag tag-high" style="margin-left:4px">谐音</span></td>
+                  <td><span style="font-weight:600;color:var(--vip-deep)">0.96</span></td>
+                  <td><span style="color:var(--vip-deep);font-weight:500">2h 14min</span></td>
+                  <td>
+                    <button class="btn-primary" style="padding:6px 14px;font-size:12px" onclick="gotoDesk('d3',document.querySelector('[data-d=d3]'))">查看</button>
+                  </td>
+                </tr>
+                <tr>
+                  <td class="row-check"><input type="checkbox" class="rowCheck" onchange="updateSel()" /></td>
+                  <td>
+                    <div style="display:flex;gap:10px;align-items:center">
+                      <div style="width:40px;height:40px;background:var(--vip-pink-light);border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:20px">🦶</div>
+                      <div><div style="font-weight:500">艾草暖足贴 · 60 贴量贩装 <span class="tag" style="background:#FFF4E4;color:#D97706;margin-left:4px">头部保护</span></div><div style="font-size:11px;color:#999">SPU-20260218-341</div></div>
+                    </div>
+                  </td>
+                  <td>足贴/浴足剂</td>
+                  <td>本草堂旗舰店</td>
+                  <td><span class="hit-highlight">减 i 肥</span> <span class="tag tag-high" style="margin-left:4px">插英</span></td>
+                  <td><span style="font-weight:600;color:var(--vip-deep)">0.92</span></td>
+                  <td><span style="color:#F28000;font-weight:500">3h 48min</span></td>
+                  <td><button class="btn-ghost" style="padding:6px 14px;font-size:12px" onclick="gotoDesk('d3',document.querySelector('[data-d=d3]'))">查看</button></td>
+                </tr>
+                <tr>
+                  <td class="row-check"><input type="checkbox" class="rowCheck" onchange="updateSel()" /></td>
+                  <td>
+                    <div style="display:flex;gap:10px;align-items:center">
+                      <div style="width:40px;height:40px;background:var(--vip-pink-light);border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:20px">🌸</div>
+                      <div><div style="font-weight:500">玫瑰枸杞养颜茶礼盒</div><div style="font-size:11px;color:#999">SPU-20260321-455</div></div>
+                    </div>
+                  </td>
+                  <td>花草养生茶</td>
+                  <td>百年堂旗舰店</td>
+                  <td><span class="hit-highlight">糖友克星</span> <span class="tag tag-high" style="margin-left:4px">谐音</span></td>
+                  <td><span style="font-weight:600;color:var(--vip-deep)">0.98</span></td>
+                  <td><span style="color:var(--vip-deep);font-weight:500">0h 42min ⚠️</span></td>
+                  <td><button class="btn-primary" style="padding:6px 14px;font-size:12px" onclick="gotoDesk('d3',document.querySelector('[data-d=d3]'))">查看</button></td>
+                </tr>
+                <tr>
+                  <td class="row-check"><input type="checkbox" class="rowCheck" onchange="updateSel()" /></td>
+                  <td>
+                    <div style="display:flex;gap:10px;align-items:center">
+                      <div style="width:40px;height:40px;background:var(--vip-pink-light);border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:20px">🍯</div>
+                      <div><div style="font-weight:500">古法熬制秋梨膏 · 阿胶款</div><div style="font-size:11px;color:#999">SPU-20260405-998</div></div>
+                    </div>
+                  </td>
+                  <td>营养保健</td>
+                  <td>东阿滋养铺</td>
+                  <td><span class="hit-highlight">减-肥</span> <span class="tag tag-high" style="margin-left:4px">隔字</span></td>
+                  <td><span style="font-weight:600;color:var(--vip-deep)">0.89</span></td>
+                  <td>3h 10min</td>
+                  <td><button class="btn-ghost" style="padding:6px 14px;font-size:12px" onclick="gotoDesk('d3',document.querySelector('[data-d=d3]'))">查看</button></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <!-- 中风险 -->
+          <div id="panel-mid" style="display:none">
+            <div class="card" style="padding:40px;text-align:center">
+              <div style="font-size:56px;margin-bottom:12px">🗂️</div>
+              <div style="font-size:15px;font-weight:500;margin-bottom:6px">中风险任务 218 条</div>
+              <div style="font-size:12px;color:#999;margin-bottom:16px">按需展开查看，支持批量处理上限 50 条/次</div>
+              <button class="btn-primary" onclick="showToast('中风险任务列表演示与高风险相同样式')">查看列表</button>
+            </div>
+          </div>
+
+          <!-- 已完成（空态） -->
+          <div id="panel-done" style="display:none">
+            <div class="card" style="padding:50px;text-align:center">
+              <div style="font-size:48px;margin-bottom:12px">🔍</div>
+              <div style="font-size:14px;color:#666;margin-bottom:4px">请输入筛选条件后查询</div>
+              <div style="font-size:12px;color:#BBB">支持按商品 ID、时间、审核员等维度检索</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ========== D3 · 审核详情 ========== -->
+        <div class="desktop-page" id="d3">
+          <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px">
+            <button class="btn-gray" onclick="gotoDesk('d2',document.querySelector('[data-d=d2]'))">‹ 返回列表</button>
+            <div style="font-size:18px;font-weight:600">审核详情</div>
+            <span class="tag tag-high">高风险</span>
+            <span class="tag tag-gray">任务 ID：t_20260422_001</span>
+            <span style="margin-left:auto;font-size:12px;color:#999">快捷键：<kbd style="background:#F5F5F5;padding:2px 6px;border-radius:3px">A</kbd>放行 · <kbd style="background:#F5F5F5;padding:2px 6px;border-radius:3px">D</kbd>下架 · <kbd style="background:#F5F5F5;padding:2px 6px;border-radius:3px">R</kbd>整改 · <kbd style="background:#F5F5F5;padding:2px 6px;border-radius:3px">S</kbd>暂存</span>
+          </div>
+
+          <div style="display:grid;grid-template-columns:1.3fr 1fr;gap:16px">
+            <!-- 左：商品预览 -->
+            <div class="card" style="padding:18px">
+              <div style="font-size:14px;font-weight:600;margin-bottom:12px">📦 商品信息</div>
+              <div style="display:flex;gap:14px;margin-bottom:16px">
+                <div style="width:100px;height:100px;background:var(--vip-pink-light);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:48px;flex-shrink:0">🌿</div>
+                <div style="flex:1">
+                  <div style="font-weight:500;font-size:15px;line-height:1.4">古法九蒸九晒黑芝麻丸 · 养生礼盒装 500g</div>
+                  <div style="font-size:12px;color:#999;margin-top:4px">SPU-20260312-882 · 花草养生茶</div>
+                  <div style="margin-top:6px"><span style="color:var(--vip-deep);font-weight:600;font-size:18px">¥128.00</span> <span style="color:#999;font-size:12px;text-decoration:line-through;margin-left:4px">¥198.00</span></div>
+                  <div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap">
+                    <span class="tag tag-primary">会员价</span>
+                    <span class="tag tag-primary">自营</span>
+                    <span class="tag tag-gray">商家：优选花草茶旗舰店</span>
+                  </div>
+                </div>
+              </div>
+
+              <div style="font-size:13px;color:#999;margin-bottom:6px">商品详情（AI 高亮）：</div>
+              <div style="background:#FAFAFB;padding:14px;border-radius:8px;font-size:13px;line-height:2;color:#333;border:1px solid #F0F0F0">
+                【商品详情】每天一丸<span class="hit-highlight" title="原词：三高 · 谐音">三不在高</span>，轻松<span class="hit-highlight" title="原词：减肥 · 插英">减 i 肥</span>，<span class="semantic-highlight" title="语义分 0.91">告别小肚腩</span>，<span class="semantic-highlight" title="语义分 0.96">喝出 A4 腰</span>，老人孩子都适合。<br />【产品说明】选用内蒙古黑芝麻，古法九蒸九晒工艺，香气醇厚，口感绵密。<br />【适用人群】<span class="semantic-highlight" title="语义分 0.87">办公久坐、气色差、体寒</span>人群。
+              </div>
+              <div style="margin-top:14px;padding:10px;background:var(--vip-pink-light);border-radius:6px;font-size:12px;color:#555">
+                💡 将鼠标悬停在高亮词上可查看"原词 + 规则类型"
+              </div>
+
+              <div style="margin-top:18px;font-size:14px;font-weight:600;margin-bottom:10px">⏳ 历史处置</div>
+              <div style="font-size:13px;color:#666;line-height:1.8">
+                · 2026-03-15 曾被识别为中风险，商家整改后放行<br />
+                · 2026-04-22 本次：高风险候选，头部保护 <span class="tag tag-none">未命中</span>
+              </div>
+            </div>
+
+            <!-- 右：AI 识别依据 + 判定 -->
+            <div>
+              <div class="card" style="padding:18px;margin-bottom:14px">
+                <div style="font-size:14px;font-weight:600;margin-bottom:12px">🤖 AI 命中依据</div>
+                <table style="width:100%;font-size:12.5px;border-collapse:collapse">
+                  <tr><td style="color:#999;padding:6px 0;width:90px">匹配类型</td><td>关键词 + 语义</td></tr>
+                  <tr><td style="color:#999;padding:6px 0">关键词命中</td><td>2 条（HEALTH × 2）</td></tr>
+                  <tr><td style="color:#999;padding:6px 0">语义风险分</td><td><b style="color:var(--vip-deep)">0.96</b> · 阈值 0.95 → 高</td></tr>
+                  <tr><td style="color:#999;padding:6px 0">语义标签</td><td>HEALTH_IMPLIED</td></tr>
+                  <tr><td style="color:#999;padding:6px 0">模型版本</td><td>v1.2.0 <span class="tag tag-none" style="margin-left:4px">OK</span></td></tr>
+                  <tr><td style="color:#999;padding:6px 0">推荐动作</td><td><span class="tag tag-high">AUTO_OFFLINE</span></td></tr>
+                  <tr><td style="color:#999;padding:6px 0">SLA 截止</td><td>2026-04-22 18:23（剩 2h 14min）</td></tr>
+                </table>
+
+                <div style="height:1px;background:#F5F5F5;margin:14px 0"></div>
+
+                <div style="font-size:13px;font-weight:500;margin-bottom:8px">命中详情</div>
+                <div style="font-size:12.5px;color:#555;line-height:2">
+                  <div>🔴 <b>三不在高</b> → 三高 <span class="tag tag-high" style="margin-left:4px">谐音 · MEDICAL</span></div>
+                  <div>🔴 <b>减 i 肥</b> → 减肥 <span class="tag tag-high" style="margin-left:4px">插英 · HEALTH</span></div>
+                  <div>🟠 "<b>喝出 A4 腰</b>" · 语义分 0.96 <span class="tag tag-mid" style="margin-left:4px">HEALTH_IMPLIED</span></div>
+                  <div>🟠 "<b>告别小肚腩</b>" · 语义分 0.91 <span class="tag tag-mid" style="margin-left:4px">HEALTH_IMPLIED</span></div>
+                </div>
+              </div>
+
+              <div class="card" style="padding:18px">
+                <div style="font-size:14px;font-weight:600;margin-bottom:12px">✍️ 审核判定</div>
+                <div style="font-size:12px;color:#999;margin-bottom:6px">判定结论</div>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px">
+                  <label style="display:flex;align-items:center;gap:6px;font-size:13px;padding:10px;border:1px solid #FFE4E4;border-radius:8px;cursor:pointer;background:#FFF7FA"><input type="radio" name="dec" value="offline" checked />违规-下架</label>
+                  <label style="display:flex;align-items:center;gap:6px;font-size:13px;padding:10px;border:1px solid #F0F0F0;border-radius:8px;cursor:pointer"><input type="radio" name="dec" value="fix" />违规-通知整改</label>
+                  <label style="display:flex;align-items:center;gap:6px;font-size:13px;padding:10px;border:1px solid #F0F0F0;border-radius:8px;cursor:pointer"><input type="radio" name="dec" value="pass" />误判-放行</label>
+                  <label style="display:flex;align-items:center;gap:6px;font-size:13px;padding:10px;border:1px solid #F0F0F0;border-radius:8px;cursor:pointer"><input type="radio" name="dec" value="pending" />暂存-疑问</label>
+                </div>
+
+                <div style="font-size:12px;color:#999;margin-bottom:6px">依据模板（必填）</div>
+                <select class="input" style="margin-bottom:10px">
+                  <option>暗示减肥/塑形功效（保健词变形）</option>
+                  <option>暗示三高/糖尿病功效（医疗词谐音）</option>
+                  <option>关键词精确命中且语义强烈</option>
+                  <option>语义擦边暗示保健功效</option>
+                </select>
+
+                <div style="font-size:12px;color:#999;margin-bottom:6px">补充说明（选填，≤ 200 字）</div>
+                <textarea class="input" rows="3" placeholder="如有特殊判定依据请补充..."></textarea>
+
+                <div style="display:flex;gap:10px;margin-top:14px">
+                  <button class="btn-ghost" style="flex:1" onclick="showToast('已暂存')">暂存</button>
+                  <button class="btn-primary" style="flex:2" onclick="submitReview()">提交判定</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ========== D4 · 词库 ========== -->
+        <div class="desktop-page" id="d4">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
+            <div>
+              <div style="font-size:20px;font-weight:600">管控词库</div>
+              <div style="font-size:12px;color:#999;margin-top:4px">当前版本 v20260422.1 · 共 1,482 条 · <span class="tag tag-primary">灰度 50%</span></div>
+            </div>
+            <div style="display:flex;gap:8px">
+              <button class="btn-gray" onclick="showToast('CSV 导入弹窗 TODO')">CSV 导入</button>
+              <button class="btn-ghost" onclick="showToast('版本对比功能演示暂略')">版本对比</button>
+              <button class="btn-primary" onclick="showToast('新建词条抽屉已打开（演示略）')">+ 新建词条</button>
+            </div>
+          </div>
+
+          <!-- 灰度进度 -->
+          <div class="card" style="padding:18px;margin-bottom:16px">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+              <div>
+                <span style="font-weight:600;font-size:14px">发布进度 · v20260422.1</span>
+                <span class="tag tag-mid" style="margin-left:8px">灰度中</span>
+              </div>
+              <button class="btn-ghost" style="padding:6px 14px;font-size:12px" onclick="showToast('推进到 100% 灰度需合规负责人二级审批')">推进到 100%</button>
+            </div>
+            <div style="display:flex;align-items:center;gap:0">
+              <div style="flex:1">
+                <div style="display:flex;align-items:center;gap:8px"><div style="width:24px;height:24px;border-radius:50%;background:#2AA55F;color:#fff;display:flex;align-items:center;justify-content:center;font-size:12px">✓</div><span style="font-size:12px">录入</span></div>
+              </div>
+              <div style="flex:1"><div style="display:flex;align-items:center;gap:8px"><div style="width:24px;height:24px;border-radius:50%;background:#2AA55F;color:#fff;display:flex;align-items:center;justify-content:center;font-size:12px">✓</div><span style="font-size:12px">审批</span></div></div>
+              <div style="flex:1"><div style="display:flex;align-items:center;gap:8px"><div style="width:24px;height:24px;border-radius:50%;background:#2AA55F;color:#fff;display:flex;align-items:center;justify-content:center;font-size:12px">✓</div><span style="font-size:12px">灰度 10%</span></div></div>
+              <div style="flex:1"><div style="display:flex;align-items:center;gap:8px"><div style="width:24px;height:24px;border-radius:50%;background:var(--vip-pink);color:#fff;display:flex;align-items:center;justify-content:center;font-size:12px">●</div><span style="font-size:12px;color:var(--vip-pink);font-weight:500">灰度 50%（进行中）</span></div></div>
+              <div style="flex:1"><div style="display:flex;align-items:center;gap:8px"><div style="width:24px;height:24px;border-radius:50%;background:#E5E5E5;color:#999;display:flex;align-items:center;justify-content:center;font-size:12px">5</div><span style="font-size:12px;color:#999">全量发布</span></div></div>
+            </div>
+            <div style="margin-top:12px;font-size:12px;color:#999">本阶段开始：2026-04-22 12:00 · 最早推进时间：2026-04-22 14:00 · 命中量环比 ↑ 8.4%（健康）</div>
+          </div>
+
+          <!-- 筛选 -->
+          <div style="background:#fff;border-radius:12px;padding:12px 14px;display:flex;gap:8px;margin-bottom:14px;box-shadow:0 2px 12px rgba(255,102,153,0.06);flex-wrap:wrap">
+            <input class="input" placeholder="🔍 搜索原词 / 变体" style="width:260px" />
+            <select class="input" style="width:140px"><option>全部类别</option><option>医疗词</option><option>保健词</option></select>
+            <select class="input" style="width:140px"><option>全部状态</option><option>启用</option><option>停用</option></select>
+          </div>
+
+          <!-- 词条表 -->
+          <table class="table">
+            <thead>
+              <tr>
+                <th>原词</th><th>类别</th><th>变体</th><th>状态</th><th>命中量（7d）</th><th>最近更新</th><th style="width:150px">操作</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td style="font-weight:500">减肥</td>
+                <td><span class="tag tag-primary">保健</span></td>
+                <td>
+                  <span class="tag tag-gray" style="margin:1px">隔字 · 减 肥</span>
+                  <span class="tag tag-gray" style="margin:1px">插英 · 减 i 肥</span>
+                  <span class="tag tag-gray" style="margin:1px">隔字 · 减-肥</span>
+                </td>
+                <td><span class="tag tag-none">启用</span></td>
+                <td>115</td>
+                <td>2026-04-20</td>
+                <td>
+                  <a style="color:var(--vip-pink);margin-right:12px;cursor:pointer" onclick="showToast('编辑词条抽屉（演示略）')">编辑</a>
+                  <a style="color:#999;cursor:pointer" onclick="showToast('停用需审批')">停用</a>
+                </td>
+              </tr>
+              <tr>
+                <td style="font-weight:500">三高</td>
+                <td><span style="background:#FFE4E4;color:var(--vip-deep);padding:2px 8px;border-radius:4px;font-size:11px">医疗</span></td>
+                <td>
+                  <span class="tag tag-gray" style="margin:1px">谐音 · 三不在高</span>
+                  <span class="tag tag-gray" style="margin:1px">谐音 · 山不在高</span>
+                </td>
+                <td><span class="tag tag-none">启用</span></td>
+                <td>54</td>
+                <td>2026-04-22 · 本次灰度新增</td>
+                <td>
+                  <a style="color:var(--vip-pink);margin-right:12px;cursor:pointer" onclick="showToast('编辑词条抽屉（演示略）')">编辑</a>
+                  <a style="color:#999;cursor:pointer" onclick="showToast('停用需审批')">停用</a>
+                </td>
+              </tr>
+              <tr>
+                <td style="font-weight:500">糖尿病</td>
+                <td><span style="background:#FFE4E4;color:var(--vip-deep);padding:2px 8px;border-radius:4px;font-size:11px">医疗</span></td>
+                <td>
+                  <span class="tag tag-gray" style="margin:1px">谐音 · 糖友克星</span>
+                  <span class="tag tag-gray" style="margin:1px">谐音 · 糖友</span>
+                </td>
+                <td><span class="tag tag-none">启用</span></td>
+                <td>42</td>
+                <td>2026-04-18</td>
+                <td>
+                  <a style="color:var(--vip-pink);margin-right:12px;cursor:pointer" onclick="showToast('编辑词条抽屉（演示略）')">编辑</a>
+                  <a style="color:#999;cursor:pointer" onclick="showToast('停用需审批')">停用</a>
+                </td>
+              </tr>
+              <tr>
+                <td style="font-weight:500">便秘</td>
+                <td><span class="tag tag-primary">保健</span></td>
+                <td>
+                  <span class="tag tag-gray" style="margin:1px">插英 · 便 i 秘</span>
+                  <span class="tag tag-gray" style="margin:1px">隔字 · 便·秘</span>
+                </td>
+                <td><span class="tag tag-none">启用</span></td>
+                <td>23</td>
+                <td>2026-04-10</td>
+                <td>
+                  <a style="color:var(--vip-pink);margin-right:12px;cursor:pointer" onclick="showToast('编辑词条抽屉（演示略）')">编辑</a>
+                  <a style="color:#999;cursor:pointer" onclick="showToast('停用需审批')">停用</a>
+                </td>
+              </tr>
+              <tr>
+                <td style="font-weight:500">高血压</td>
+                <td><span style="background:#FFE4E4;color:var(--vip-deep);padding:2px 8px;border-radius:4px;font-size:11px">医疗</span></td>
+                <td><span class="tag tag-gray" style="margin:1px">（暂无变体）</span></td>
+                <td><span class="tag tag-gray">停用</span></td>
+                <td>0</td>
+                <td>2026-02-15</td>
+                <td>
+                  <a style="color:var(--vip-pink);margin-right:12px;cursor:pointer" onclick="showToast('编辑词条抽屉（演示略）')">编辑</a>
+                  <a style="color:#999;cursor:pointer" onclick="showToast('启用需审批')">启用</a>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- ========== D5 · 扫描任务 ========== -->
+        <div class="desktop-page" id="d5">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
+            <div>
+              <div style="font-size:20px;font-weight:600">存量扫描任务</div>
+              <div style="font-size:12px;color:#999;margin-top:4px">支持全量 / 增量 / 定点扫描 · 单任务上限 500 万 SPU · 并发上限 3</div>
+            </div>
+            <button class="btn-primary" onclick="document.getElementById('scanModal').classList.add('show')">+ 新建扫描任务</button>
+          </div>
+
+          <!-- 运行中 -->
+          <div class="card" style="padding:18px;margin-bottom:16px">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+              <div>
+                <span style="font-weight:600;font-size:14px">s_20260422_003 · 花草养生茶类目全量扫描</span>
+                <span class="tag tag-mid" style="margin-left:8px">执行中</span>
+              </div>
+              <div style="font-size:12px;color:#999">已耗时 1h 24min · 预计剩余 38min</div>
+            </div>
+            <div class="pbar" style="margin-bottom:8px"><span style="width:68%"></span></div>
+            <div style="display:flex;justify-content:space-between;font-size:12px;color:#666">
+              <span>已扫描：35,488 / 52,188 SPU</span>
+              <span>已命中：<b style="color:var(--vip-deep)">386 条</b></span>
+              <span>运行节点：3 · 断点续跑已启用</span>
+            </div>
+          </div>
+
+          <!-- 任务表 -->
+          <table class="table">
+            <thead>
+              <tr>
+                <th>任务 ID</th>
+                <th>类型</th>
+                <th>范围</th>
+                <th>状态</th>
+                <th>命中数</th>
+                <th>创建时间</th>
+                <th style="width:180px">操作</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>s_20260422_003</td>
+                <td><span class="tag tag-primary">全量</span></td>
+                <td>花草养生茶 · 全类目</td>
+                <td><span class="tag tag-mid">执行中 68%</span></td>
+                <td>386</td>
+                <td>2026-04-22 13:04</td>
+                <td>
+                  <a style="color:var(--vip-pink);margin-right:12px;cursor:pointer" onclick="showToast('实时进度视图已打开')">查看</a>
+                  <a style="color:#999;cursor:pointer" onclick="showToast('暂停任务需合规负责人确认')">暂停</a>
+                </td>
+              </tr>
+              <tr>
+                <td>s_20260422_002</td>
+                <td><span class="tag tag-primary">增量</span></td>
+                <td>足贴/浴足剂 · 昨日之后变更</td>
+                <td><span class="tag tag-none">已完成</span></td>
+                <td>28</td>
+                <td>2026-04-22 09:15</td>
+                <td>
+                  <a style="color:var(--vip-pink);margin-right:12px;cursor:pointer" onclick="showToast('已将 28 条命中批量入中风险审核队列')">一键入列</a>
+                  <a style="color:#999;cursor:pointer" onclick="showToast('导出已提交')">导出</a>
+                </td>
+              </tr>
+              <tr>
+                <td>s_20260421_008</td>
+                <td><span class="tag tag-gray">定点</span></td>
+                <td>指定商家：本草堂旗舰店（1,240 SPU）</td>
+                <td><span class="tag tag-none">已完成</span></td>
+                <td>62</td>
+                <td>2026-04-21 20:30</td>
+                <td>
+                  <a style="color:var(--vip-pink);margin-right:12px;cursor:pointer" onclick="showToast('结果预览（前 1000 条）已打开')">查看</a>
+                  <a style="color:#999;cursor:pointer" onclick="showToast('导出已提交')">导出</a>
+                </td>
+              </tr>
+              <tr>
+                <td>s_20260421_005</td>
+                <td><span class="tag tag-primary">全量</span></td>
+                <td>营养保健非保健品</td>
+                <td><span class="tag tag-high">失败 · 引擎超时</span></td>
+                <td>—</td>
+                <td>2026-04-21 02:00</td>
+                <td>
+                  <a style="color:var(--vip-pink);margin-right:12px;cursor:pointer" onclick="showToast('断点续跑已启动')">断点续跑</a>
+                  <a style="color:#999;cursor:pointer" onclick="showToast('失败详情：AI 推理服务连续 5 分钟 > 2s，已自动降级')">失败原因</a>
+                </td>
+              </tr>
+              <tr>
+                <td>s_20260419_001</td>
+                <td><span class="tag tag-primary">全量</span></td>
+                <td>足贴 + 贴膏用品 · 全类目</td>
+                <td><span class="tag tag-none">已完成</span></td>
+                <td>1,482</td>
+                <td>2026-04-19 00:00（低峰执行）</td>
+                <td>
+                  <a style="color:var(--vip-pink);margin-right:12px;cursor:pointer" onclick="showToast('查看历史结果')">查看</a>
+                  <a style="color:#999;cursor:pointer" onclick="showToast('下载包已发送至邮箱')">下载包</a>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
       </div>
     </div>
-    <div class="mobile-tips">💡 合规侧：看板 → 审核列表 → 审核详情（判定）→ 词库 / 扫描任务</div>
   </div>
-
 </div>
 
 <!-- toast -->
@@ -1113,7 +810,6 @@
 </div>
 
 <script>
-  // Toast
   let toastTimer;
   function showToast(msg){
     const t = document.getElementById('toast');
@@ -1123,54 +819,20 @@
     toastTimer = setTimeout(()=>t.classList.remove('show'), 2200);
   }
 
-  // Mobile page switching
-  function gotoMobile(id, btn){
-    document.querySelectorAll('.mobile-page').forEach(p=>p.classList.remove('active'));
-    document.getElementById(id).classList.add('active');
-    document.querySelectorAll('[data-m]').forEach(b=>b.classList.remove('active'));
-    if(btn) btn.classList.add('active');
-    // m4 loading then show result
-    if(id==='m4'){
-      document.getElementById('m4Loading').style.display='block';
-      document.getElementById('m4Result').style.display='none';
-      setTimeout(()=>{
-        document.getElementById('m4Loading').style.display='none';
-        document.getElementById('m4Result').style.display='block';
-      }, 1600);
-    }
-  }
-
-  // Desktop page switching
   function gotoDesk(id, btn){
     document.querySelectorAll('.desktop-page').forEach(p=>p.classList.remove('active'));
     document.getElementById(id).classList.add('active');
     document.querySelectorAll('[data-d]').forEach(b=>b.classList.remove('active'));
     if(btn) btn.classList.add('active');
-    // sync side menu
     const side = document.querySelector('.desktop-side [data-d="'+id+'"]');
     if(side){
       document.querySelectorAll('.desktop-side .side-item').forEach(e=>e.classList.remove('active'));
       side.classList.add('active');
     }
-    // sync top nav
     document.querySelectorAll('.demo-nav [data-d="'+id+'"]').forEach(e=>e.classList.add('active'));
+    window.scrollTo({top:0,behavior:'smooth'});
   }
 
-  // Appeal submit
-  function submitAppeal(){
-    const reason = document.getElementById('appealReason').value.trim();
-    if(reason.length < 10){ showToast('请填写申诉理由（至少 10 字）'); return; }
-    showToast('申诉已提交，24 小时内处理');
-    setTimeout(()=>gotoMobile('m4', document.querySelector('[data-m=m4]')), 600);
-  }
-  // 字数
-  document.addEventListener('input', (e)=>{
-    if(e.target.id==='appealReason'){
-      document.getElementById('reasonCount').textContent = e.target.value.length;
-    }
-  });
-
-  // Review tab
   function switchReviewTab(k){
     ['high','mid','done'].forEach(v=>{
       const tab=document.getElementById('tab-'+v);
@@ -1185,7 +847,6 @@
     });
   }
 
-  // Bulk select
   function toggleAll(el){
     document.querySelectorAll('.rowCheck').forEach(c=>c.checked=el.checked);
     updateSel();
@@ -1206,7 +867,6 @@
     }, 800);
   }
 
-  // Review submit
   function submitReview(){
     const dec = document.querySelector('input[name=dec]:checked').value;
     const map = {
@@ -1219,13 +879,11 @@
     setTimeout(()=>gotoDesk('d2', document.querySelector('[data-d=d2]')), 900);
   }
 
-  // Scan submit
   function submitScan(){
     document.getElementById('scanModal').classList.remove('show');
     showToast('扫描任务 s_20260422_004 已创建，将在低峰期执行');
   }
 
-  // Keyboard shortcuts on review detail
   document.addEventListener('keydown', (e)=>{
     if(!document.getElementById('d3').classList.contains('active')) return;
     if(['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName)) return;
